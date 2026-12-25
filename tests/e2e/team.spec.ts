@@ -728,3 +728,92 @@ test("sidebar profile and private picture persist across sign-in", async ({
   await expect(page.getByText("Profile saved")).toBeVisible();
   await expect(menu.locator("img")).toHaveCount(0);
 });
+
+test("Duplicate opens the latest published blueprint and saves an independent draft", async ({
+  page,
+}) => {
+  await login(page, "alex");
+  const origin = "http://127.0.0.1:5174";
+  const org = (
+    await (
+      await page.request.post("/api/v1/organisations", {
+        headers: { origin },
+        data: { name: `Duplicate ${randomUUID()}` },
+      })
+    ).json()
+  ).id;
+  const headers = { origin, "x-organisation": org };
+  const url = "/api/v1/workflow/blueprints";
+  const plans = async () => (await page.request.get(url, { headers })).json();
+  async function version(base: string | null, name: string, publish = true) {
+    const result = await page.request.post(url, {
+      headers,
+      data: {
+        base,
+        name,
+        fields: [
+          { key: "froom", label: "Room", type: "text", required: false, options: [], preset: name },
+        ],
+        steps: [
+          { title: "Production", role: null, offset: 0 },
+          { title: name, role: null, offset: -4, description: "Brief" },
+          { title: "Check rig", role: null, offset: -1, needs: [1] },
+        ],
+      },
+    });
+    expect(result.ok(), await result.text()).toBeTruthy();
+    const { id } = await result.json();
+    if (publish)
+      expect(
+        (
+          await page.request.post("/api/v1/workflow/status", {
+            headers,
+            data: { id, action: "publish" },
+          })
+        ).ok(),
+      ).toBeTruthy();
+    return id;
+  }
+  try {
+    const first = await version(null, "First");
+    await page.goto(`/${org}/blueprints`);
+    const duplicate = page.getByRole("button", { name: "Duplicate", exact: true });
+    await expect(duplicate).toBeVisible();
+    const second = await version(first, "Published show");
+    await version(second, "In progress", false);
+    const before = await plans();
+    await duplicate.click();
+    const dialog = page.getByRole("dialog", { name: "Blueprint editor" });
+    await expect(dialog.getByLabel("Blueprint name")).toHaveValue("Copy of Published show");
+    await expect(dialog.locator(".stepSummary strong")).toHaveText([
+      "Production",
+      "Published show",
+      "Check rig",
+    ]);
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(await plans()).toEqual(before);
+    await page.getByText("Show archived versions").click();
+    await expect(duplicate).toHaveCount(1);
+    await duplicate.click();
+    await dialog.getByLabel("Blueprint name").fill("Festival");
+    await dialog.locator(".stepSummary").filter({ hasText: "Check rig" }).click();
+    await dialog.getByRole("textbox", { name: "Name", exact: true }).fill("Inspect rig");
+    await dialog.getByRole("button", { name: "Save draft" }).click();
+    await expect(dialog).toHaveCount(0);
+    const after = await plans();
+    expect(after).toHaveLength(4);
+    expect(after).toEqual(expect.arrayContaining(before));
+    const original = before.find((p: { id: string }) => p.id === second);
+    const copy = after.find((p: { name: string }) => p.name === "Festival");
+    expect(copy.blueprint).not.toBe(original.blueprint);
+    expect(copy).toMatchObject({
+      revision: 1,
+      status: "draft",
+      fields: original.fields,
+      steps: [original.steps[0], original.steps[1], { ...original.steps[2], title: "Inspect rig" }],
+    });
+  } finally {
+    await page.request.delete("/api/v1/team", { headers });
+  }
+});

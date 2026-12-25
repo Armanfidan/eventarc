@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { LockKeyhole, Plus } from "lucide-react";
+import { Copy, LockKeyhole, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { ready } from "../../../packages/workflow/src/editor";
 import { project } from "../../../packages/workflow/src/graph";
@@ -250,7 +250,19 @@ function BlueprintWorkflow({
 }
 export function Blueprints({ org }: { org: string }) {
   const { plans, roles, members, owner } = usePlans(org);
-  const [editing, edit] = useState<Blueprint | null | undefined>();
+  const [editing, edit] = useState<{ plan: Blueprint | null; duplicate?: boolean }>();
+  const duplicate = useMutation({
+    mutationFn: async (blueprint: string) => {
+      // Another editor may have published a revision since this page loaded.
+      const latest = await plans.refetch({ throwOnError: true });
+      const source = latest.data?.find(
+        (p) => p.blueprint === blueprint && p.status === "published",
+      );
+      if (!source) throw new Error("This blueprint is no longer published.");
+      return source;
+    },
+    onSuccess: (plan) => edit({ plan, duplicate: true }),
+  });
   const modal = useRef<ModalHandle>(null);
   const save = useMutation({
     mutationFn: (data: unknown) => request("workflow/blueprints", org, data),
@@ -264,13 +276,18 @@ export function Blueprints({ org }: { org: string }) {
     onSuccess: () => plans.refetch(),
   });
   const [history, showHistory] = useState(false);
-  if (plans.isError) return <p role="alert">Unable to load blueprints.</p>;
+  if (plans.isError && !plans.data) return <p role="alert">Unable to load blueprints.</p>;
   const all = plans.data ?? [];
   return (
     <section className="plans">
       <div className="heading">
         <h1>Blueprints</h1>
-        <button className="primary" type="button" onClick={() => edit(null)}>
+        <button
+          className="primary"
+          type="button"
+          disabled={duplicate.isPending}
+          onClick={() => edit({ plan: null })}
+        >
           <Plus />
           New blueprint
         </button>
@@ -278,6 +295,7 @@ export function Blueprints({ org }: { org: string }) {
       <p className="subtitle">
         Publish a workflow to use it when creating events. Changes apply only to new events.
       </p>
+      {duplicate.error && <p role="alert">{duplicate.error.message}</p>}
       {change.error && <p role="alert">{change.error.message}</p>}
       <div className="planGrid">
         {all
@@ -294,7 +312,7 @@ export function Blueprints({ org }: { org: string }) {
                 {p.status !== "archived" && <Automation org={org} blueprint={p.blueprint} />}
                 {p.status === "draft" && (
                   <button
-                    disabled={change.isPending}
+                    disabled={change.isPending || duplicate.isPending}
                     type="button"
                     className="primary"
                     onClick={() => change.mutate({ id: p.id, action: "publish" })}
@@ -306,13 +324,26 @@ export function Blueprints({ org }: { org: string }) {
                   <>
                     {(p.status === "draft" ||
                       !all.some((a) => a.blueprint === p.blueprint && a.status === "draft")) && (
-                      <button type="button" onClick={() => edit(p)}>
+                      <button
+                        type="button"
+                        disabled={duplicate.isPending}
+                        onClick={() => edit({ plan: p })}
+                      >
                         {p.status === "draft" ? "Edit draft" : "New version"}
+                      </button>
+                    )}
+                    {p.status === "published" && (
+                      <button
+                        type="button"
+                        disabled={change.isPending || duplicate.isPending}
+                        onClick={() => duplicate.mutate(p.blueprint)}
+                      >
+                        <Copy size={15} /> Duplicate
                       </button>
                     )}
                     <button
                       type="button"
-                      disabled={change.isPending}
+                      disabled={change.isPending || duplicate.isPending}
                       onClick={() => change.mutate({ id: p.id, action: "archive" })}
                     >
                       Archive
@@ -333,7 +364,8 @@ export function Blueprints({ org }: { org: string }) {
         <Editor
           modal={modal}
           owner={owner}
-          plan={editing}
+          plan={editing.plan}
+          duplicate={editing.duplicate}
           roles={roles}
           members={members}
           save={save.mutate}
@@ -352,6 +384,7 @@ function Editor({
   modal,
   owner,
   plan,
+  duplicate,
   roles,
   members,
   save,
@@ -362,6 +395,7 @@ function Editor({
   modal: React.RefObject<ModalHandle | null>;
   owner: (role: string | null) => string;
   plan: Blueprint | null;
+  duplicate?: boolean;
   roles: Role[];
   members: Role[];
   save: (v: unknown) => void;
@@ -437,8 +471,8 @@ function Editor({
           }
           setInvalid("");
           save({
-            base: plan?.id ?? null,
-            lock: plan?.lock,
+            base: duplicate ? null : (plan?.id ?? null),
+            lock: duplicate ? undefined : plan?.lock,
             name: new FormData(e.currentTarget).get("name"),
             steps: steps.map((n) => ({
               ...n,
@@ -452,10 +486,15 @@ function Editor({
           });
         }}
       >
-        <h2>{plan ? "Edit blueprint" : "New blueprint"}</h2>
+        <h2>{duplicate ? "Duplicate blueprint" : plan ? "Edit blueprint" : "New blueprint"}</h2>
         <label>
           Blueprint name
-          <input name="name" required maxLength={100} defaultValue={plan?.name} />
+          <input
+            name="name"
+            required
+            maxLength={100}
+            defaultValue={duplicate ? `Copy of ${plan?.name}`.slice(0, 100) : plan?.name}
+          />
         </label>
         <div className="editorSection">
           <h3>Fields</h3>{" "}
