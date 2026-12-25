@@ -72,6 +72,7 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
     }
     await page.goto(`/${org}/events/${event}?view=Lifecycle`);
     await expect(page.locator(".flowNode")).toHaveCount(18);
+    await expect(page.locator(".react-flow__attribution")).toHaveCount(0);
     await expect(page.locator(".react-flow__handle-top")).toHaveCount(18);
     const picker = page.getByLabel("Relationships");
     if (await page.evaluate(() => CSS.supports("appearance:base-select"))) {

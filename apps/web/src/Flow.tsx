@@ -417,6 +417,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
             <div ref={canvas} className="graphCanvas">
               {layout ? (
                 <ReactFlow
+                  proOptions={{ hideAttribution: true }}
                   nodes={cards}
                   edges={lines}
                   nodeTypes={types}
