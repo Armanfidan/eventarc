@@ -2,6 +2,7 @@ import { Temporal } from "@js-temporal/polyfill";
 import type { PoolClient } from "pg";
 import type { Database } from "../../../packages/db/src";
 import { evaluate } from "../../../packages/workflow/src/plan";
+import { mailContent } from "./mail";
 import { read } from "./lifecycle";
 import { transaction } from "./team";
 
@@ -175,7 +176,7 @@ async function lock(c: PoolClient, org: string, event: string) {
     event,
   ]);
 }
-type Mail = { to: string; subject: string; text: string; messageId: string };
+type Mail = { to: string; subject: string; text: string; html: string; messageId: string };
 export async function deliverNext(
   db: Database,
   send: (mail: Mail) => Promise<unknown>,
@@ -238,7 +239,7 @@ export async function deliverNext(
         messageId: `<${job.id}@eventarc.test>`,
         to: row.email,
         subject: `eventArc · ${row.name} · ${job.kind}`,
-        text: [row.title, message, link].filter(Boolean).join("\n\n"),
+        ...mailContent(row.name, [row.title, message], "Open", link),
       });
     } catch {
       await c.query(

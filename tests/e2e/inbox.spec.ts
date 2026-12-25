@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { watchMail } from "./mail";
 import { expect, test } from "@playwright/test";
 import { today } from "../../packages/workflow/src/calendar";
 
@@ -23,7 +23,8 @@ test("Authenticated stream, assignment links and previewed reminders reach the i
   };
   const org = (await api("organisations", { name: "Inbox test" })).id;
   headers["x-organisation"] = org;
-  const name = `Soundcheck ${randomUUID().slice(0, 8)}`;
+  const name = "Soundcheck & Lights";
+  const reminders = await watchMail(request, `eventArc · ${name} · reminder`);
   try {
     const version = (
       await api("workflow/blueprints", {
@@ -95,12 +96,7 @@ test("Authenticated stream, assignment links and previewed reminders reach the i
     await expect
       .poll(
         async () => {
-          const messages = (
-            await (await request.get("http://127.0.0.1:58025/api/v1/messages")).json()
-          ).messages;
-          const found = messages.filter(
-            (m: { Subject: string }) => m.Subject === `eventArc · ${name} · reminder`,
-          );
+          const found = await reminders();
           mail = found[0]?.ID;
           return found.length;
         },
@@ -110,6 +106,9 @@ test("Authenticated stream, assignment links and previewed reminders reach the i
     const message = await (
       await request.get(`http://127.0.0.1:58025/api/v1/message/${mail}`)
     ).json();
+    expect(message.Text).toContain(name);
+    expect(message.HTML).toContain(">Open Soundcheck &amp; Lights</a>");
+    expect(message.HTML).toContain(`/${org}/events/${event}?task=`);
     expect(message.Text).toContain(`/${org}/events/${event}?task=`);
   } finally {
     await page.request.delete("/api/v1/team", { headers });

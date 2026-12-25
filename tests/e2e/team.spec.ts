@@ -1,3 +1,4 @@
+import { watchMail } from "./mail";
 import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 
@@ -16,7 +17,8 @@ test("organisation access and shared workflow across two sessions", async ({
 }, testInfo) => {
   test.setTimeout(60000);
   page.setDefaultTimeout(10000);
-  const org = `Show ${randomUUID()}`;
+  const org = "Launch Productions";
+  const invitations = await watchMail(request, `Join ${org}`);
   await login(page, "alex");
   await page.getByLabel("Organisation", { exact: true }).selectOption("/new");
   await page.getByLabel("Organisation name").fill(org);
@@ -55,10 +57,7 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect
       .poll(
         async () => {
-          const messages = (
-            await (await request.get("http://127.0.0.1:58025/api/v1/messages")).json()
-          ).messages;
-          mailId = messages.find((m: { Subject: string }) => m.Subject === `Join ${org}`)?.ID;
+          mailId = (await invitations())[0]?.ID;
           return Boolean(mailId);
         },
         { timeout: 12000 },
@@ -67,6 +66,7 @@ test("organisation access and shared workflow across two sessions", async ({
     const mail = await (
       await request.get(`http://127.0.0.1:58025/api/v1/message/${mailId}`)
     ).json();
+    expect(mail.HTML).toContain(`>Join ${org}</a>`);
     const link = mail.Text.trim().split("\n").pop();
     const accept = () =>
       page.request.post("/api/v1/invitations/accept", {

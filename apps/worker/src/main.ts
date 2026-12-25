@@ -2,6 +2,7 @@ import { createTransport } from "nodemailer";
 import { connect } from "../../../packages/db/src";
 import { digest, secret } from "../../api/src/auth";
 import { deliverNext, scheduleDue } from "../../api/src/delivery";
+import { mailContent } from "../../api/src/mail";
 import { transaction } from "../../api/src/team";
 
 const db = connect();
@@ -28,7 +29,12 @@ async function deliver() {
         from: "eventArc <team@eventarc.test>",
         to: job.email,
         subject: `Join ${job.name}`,
-        text: `You have been invited to ${job.name}. Sign in with ${job.email} within 48 hours.\n\n${job.origin}/#invite=${token}`,
+        ...mailContent(
+          job.name,
+          [`You have been invited to ${job.name}. Sign in with ${job.email} within 48 hours.`],
+          "Join",
+          `${job.origin}/#invite=${token}`,
+        ),
       });
     } catch {
       await c.query(
