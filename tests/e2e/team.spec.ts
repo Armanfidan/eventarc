@@ -531,9 +531,27 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     await task.getByRole("checkbox", { name: "Alex Morgan" }).check();
     await task.getByRole("button", { name: "Done", exact: true }).click();
     await summary("Produce artwork").click();
-    await editor
-      .getByRole("button", { name: "Move Approve artwork" })
-      .dragTo(summary("Produce artwork"));
+    await expect(task.locator(".stepDetails")).toHaveCount(0);
+    const gripA = editor.getByRole("button", { name: "Move Produce artwork" });
+    await gripA.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const first = await gripA.boundingBox();
+    const second = await summary("Approve artwork").boundingBox();
+    if (!first || !second) throw Error("Missing task cards");
+    await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+    await page.mouse.down();
+    const x = second.x + second.width / 2,
+      y = second.y + second.height * 0.8;
+    await page.mouse.move(x, y, { steps: 12 });
+    await page.mouse.move(x, y + 1);
+    // The neighbour must take the original spot before releasing the mouse.
+    await expect
+      .poll(async () => (await summary("Approve artwork").boundingBox())?.y ?? Infinity)
+      .toBeLessThan(first.y);
+    await expect(editor.locator(".step-task .stepSummary strong")).toHaveText([
+      "Produce artwork",
+      "Approve artwork",
+    ]);
+    await page.mouse.up();
     await expect(editor.locator(".step-task .stepSummary strong")).toHaveText([
       "Approve artwork",
       "Produce artwork",

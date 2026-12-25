@@ -526,3 +526,24 @@ fieldset.assignees {
 .workflowStage[data-boundary="closure"] {
   bottom: 0;
 }
+
+/* Preview offsets are removed in the same render as the final reorder. */
+.stepCard[data-shifting] {
+  /* The stationary grid owns the drop while the cards move under the pointer. */
+  pointer-events: none;
+  translate: 0 var(--preview-y);
+  z-index: 1;
+}
+.stepCard[data-placeholder] {
+  border: 1px dashed var(--blue);
+  background: #eeecff;
+  opacity: 0.48;
+  z-index: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stepCard[data-shifting] {
+    transition:
+      translate 210ms cubic-bezier(0.2, 0.8, 0.25, 1),
+      opacity 120ms;
+  }
+}

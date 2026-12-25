@@ -21,6 +21,7 @@ import {
 import { Assignees, assignees } from "./Assignees";
 import { prerequisiteOption } from "./prerequisiteOption";
 import { IntegerInput } from "./IntegerInput";
+import { reorderPreview } from "./reorderPreview";
 import "./workflowList.css";
 
 type ListProps = {
@@ -491,17 +492,40 @@ export function WorkflowCards({
 }: CardProps) {
   const prefix = useId();
   const drag = useRef<number | null>(null);
+  const preview = useRef<ReturnType<typeof reorderPreview> | null>(null);
   const [dragPhase, setDragPhase] = useState<NodeSpec["gate"]>();
   const [over, highlight] = useState<number | null>(null);
   const finish = () => {
+    preview.current?.clear();
+    preview.current = null;
     drag.current = null;
     setDragPhase(undefined);
     highlight(null);
   };
+  function previewMove(e: React.DragEvent, drop = false) {
+    const from = drag.current;
+    if (!move || from === null || !preview.current) return;
+    const destination = (e.target as Element).closest(".workflowStage")
+      ? undefined
+      : preview.current.at(e.clientX, e.clientY);
+    if (destination === undefined) {
+      preview.current.clear();
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    if (over !== null) highlight(null);
+    if (drop) {
+      finish();
+      if (from !== destination) move(from, destination, false);
+    }
+  }
   function card(i: number) {
     const n = steps[i];
     function startDrag(e: React.DragEvent) {
       drag.current = i;
+      const element = e.currentTarget.closest<HTMLElement>(".stepCard");
+      if (element) preview.current = reorderPreview(element, steps, i);
       if (n.parent === null) setDragPhase(n.gate);
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", String(i));
@@ -512,6 +536,7 @@ export function WorkflowCards({
     return (
       <fieldset
         key={i}
+        data-step={i}
         aria-label={n.title || n.kind}
         className={`stepCard step-${n.kind}${over === i ? " dropTarget" : ""}`}
         onDragOver={(e) => {
@@ -655,7 +680,12 @@ export function WorkflowCards({
   }
   return (
     <>
-      <div className="workflowSteps">
+      <div
+        className="workflowSteps"
+        onDragEnterCapture={(e) => previewMove(e)}
+        onDragOverCapture={(e) => previewMove(e)}
+        onDropCapture={(e) => previewMove(e, true)}
+      >
         {stage("Start", "delivery")}
         {roots.filter((i) => steps[i].gate !== "closure").map(card)}
         {stage("Event Complete")}
