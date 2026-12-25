@@ -5,7 +5,7 @@ This deployment lives on `deployment/vercel`. Keep the repository default branch
 ## Provision once
 
 1. Use an empty PostgreSQL 17 database near Frankfurt (fra1). Follow [hosted setup](HOSTED.md) with the direct TLS URL for `pnpm hosted:migrate`. Use a pooled TLS URL for the functions. A provider connection string may contain driver options. Supply only the credentials, host, port and database path. Certificate verification is always enabled. Never seed the hosted database.
-2. Configure a public OIDC client with authorization code, PKCE S256, no client secret and verified email. Register `https://eventarc.app/api/v1/auth/callback` exactly. Configure an authenticated SMTP sender with a verified domain, using port 465 or 587.
+2. For the Auth0 Marketplace integration, use its server-only AUTH0_DOMAIN, AUTH0_CLIENT_ID and AUTH0_CLIENT_SECRET. Leave OIDC_ISSUER and OIDC_CLIENT_ID unset. Register the callback at WEB_ORIGIN followed by `/api/v1/auth/callback` for each hostname. Alternatively, configure a public OIDC client with authorization code, PKCE S256, no client secret and verified email. Register `https://eventarc.app/api/v1/auth/callback` exactly. Configure an authenticated SMTP sender with a verified domain, using port 465 or 587.
 3. Set the following server variables in Vercel and in the local shell used for `pnpm hosted:check`. The check tests the migration history, identity discovery and SMTP connection without sending mail.
 
 | Variable | Example |

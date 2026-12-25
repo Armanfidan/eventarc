@@ -17,8 +17,8 @@ export const discoverIdentity = () =>
   oidc.discovery(
     runtime.issuer,
     runtime.client,
-    { token_endpoint_auth_method: "none" },
-    oidc.None(),
+    { token_endpoint_auth_method: runtime.clientSecret ? "client_secret_post" : "none" },
+    runtime.clientSecret ? oidc.ClientSecretPost(runtime.clientSecret) : oidc.None(),
     runtime.issuer.protocol === "http:" ? { execute: [oidc.allowInsecureRequests] } : {},
   );
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");

@@ -4,7 +4,7 @@ import { databaseOptions, secretSetting, isHosted } from "../../../packages/db/s
 import { hostedMail } from "../../worker/src/transport";
 import { jpeg } from "./profile";
 import { connect } from "../../../packages/db/src";
-import { runtime } from "./config";
+import { configuration, runtime } from "./config";
 import { buildApp } from "./app";
 
 test("hosted connections cannot fall back to the pilot or downgrade transport", () => {
@@ -64,4 +64,21 @@ test("hosted API rate limits anonymous requests and keeps health available", asy
     runtime.hosted = hosted;
     await db.$client.end();
   }
+});
+
+test("Auth0 credentials stay scoped to the integrated tenant", () => {
+  const env = {
+    NODE_ENV: "production",
+    WEB_ORIGIN: "https://eventarc.vercel.app",
+    AUTH0_DOMAIN: "example.us.auth0.com",
+    AUTH0_CLIENT_ID: "client",
+    AUTH0_CLIENT_SECRET: "secret",
+  };
+  expect(configuration(env).issuer.href).toBe("https://example.us.auth0.com/");
+  expect(configuration(env).clientSecret).toBe("secret");
+  expect(() => configuration({ ...env, AUTH0_DOMAIN: "example.org" })).toThrow();
+  expect(
+    configuration({ ...env, OIDC_ISSUER: "https://other.example.org", OIDC_CLIENT_ID: "other" })
+      .clientSecret,
+  ).toBeUndefined();
 });

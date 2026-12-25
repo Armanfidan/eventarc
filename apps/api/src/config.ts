@@ -24,6 +24,16 @@ export function configuration(env: NodeJS.ProcessEnv) {
   }
   const web = address("WEB_ORIGIN", `http://127.0.0.1:${port === 3101 ? 5174 : 5173}`);
   if (web.pathname !== "/") throw Error("WEB_ORIGIN must be an origin");
+  const auth0 = hosted && !env.OIDC_ISSUER && !env.OIDC_CLIENT_ID && !!env.AUTH0_DOMAIN;
+  if (auth0) {
+    const domain = setting("AUTH0_DOMAIN", "");
+    if (!/^[a-z0-9.-]+\.auth0\.com$/i.test(domain)) throw Error("Invalid AUTH0_DOMAIN");
+    env = {
+      ...env,
+      OIDC_ISSUER: `https://${domain}/`,
+      OIDC_CLIENT_ID: setting("AUTH0_CLIENT_ID", ""),
+    };
+  }
   const issuer = address("OIDC_ISSUER", "http://127.0.0.1:58080/realms/eventarc");
   const hosts = new Set([web.hostname, ...(hosted ? [] : ["localhost", "127.0.0.1"])]);
   if (hosted && [web, issuer].some((u) => ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)))
@@ -36,6 +46,7 @@ export function configuration(env: NodeJS.ProcessEnv) {
     hosts,
     origin: web.origin,
     issuer,
+    clientSecret: auth0 ? setting("AUTH0_CLIENT_SECRET", "") : undefined,
     client: setting("OIDC_CLIENT_ID", "eventarc-local"),
     secure: web.protocol === "https:",
     session: web.protocol === "https:" ? "eventarc_session" : `session${web.port}`,
