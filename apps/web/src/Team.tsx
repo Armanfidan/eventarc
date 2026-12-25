@@ -123,6 +123,31 @@ export function needsWelcome() {
 }
 type Editor =
   { type: "role"; role?: Role } | { type: "member"; member: Member } | { type: "invite" };
+function RoleDescription({ role }: { role: Role }) {
+  const [open, setOpen] = useState(false);
+  const id = `role-description-${role.id}`;
+  return (
+    <>
+      <button
+        type="button"
+        className="descriptionToggle"
+        aria-label={`Description for ${role.name}`}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((previous) => !previous)}
+      >
+        <ChevronDown size={14} className="roleChevron" />
+        Description
+      </button>
+      <div className="roleDetails" id={id} inert={!open}>
+        <div>
+          <p className="roleDescription">{role.description}</p>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function Team({ org }: { org: Org }) {
   const [editor, edit] = useState<Editor | null>(null);
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
@@ -187,12 +212,12 @@ export function Team({ org }: { org: Org }) {
               </div>
               <div className="roleDetails" id={`role-${r.id}`} inert={!open}>
                 <div>
-                  {r.description && <p className="roleDescription">{r.description}</p>}
                   {people.length ? (
                     <small>{people.map((m) => m.name).join(", ")}</small>
                   ) : (
                     <small className="vacant">Unstaffed</small>
                   )}
+                  {r.description && <RoleDescription role={r} />}
                   {tree(r.id)}
                 </div>
               </div>

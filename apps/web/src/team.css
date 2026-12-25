@@ -134,7 +134,12 @@
   flex-shrink: 0;
   color: var(--blue);
 }
-.roleToggle[aria-expanded="false"] .roleChevron {
+.team .descriptionToggle {
+  margin: 8px 0 0;
+  font-size: 13px;
+  gap: 5px;
+}
+.team button[aria-expanded="false"] .roleChevron {
   rotate: -90deg;
 }
 .team .roleDescription {

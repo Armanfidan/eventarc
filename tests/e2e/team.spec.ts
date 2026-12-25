@@ -58,17 +58,21 @@ test("organisation access and shared workflow across two sessions", async ({
       await expect(page.getByText(name, { exact: true })).toBeVisible();
     }
     const branch = page.getByRole("button", { name: "Production", exact: true });
-    await expect(page.getByText("Organise the crew.")).toBeVisible();
+    const toggle = page.getByRole("button", { name: "Description for Production" });
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByText("Organise the crew.")).toBeHidden();
     await page.getByLabel("Edit Production").click();
-    const description = page.getByLabel("Description");
+    const description = page.getByRole("dialog").getByLabel("Description");
     await expect(description).toHaveValue("Organise the crew.");
     await description.fill("Coordinate the crew and lighting.");
     await page.getByText("Save", { exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.reload();
-    await expect(page.getByText("Coordinate the crew and lighting.")).toBeVisible();
-    for (const open of [false, true]) {
-      const transition = await branch.evaluate(async (button) => {
+    const text = page.getByText("Coordinate the crew and lighting.");
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(text).toBeHidden();
+    async function checkToggle(control: Locator, content: Locator, open: boolean) {
+      const transition = await control.evaluate(async (button) => {
         (button as HTMLButtonElement).click();
         await new Promise(requestAnimationFrame);
         const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
@@ -77,8 +81,15 @@ test("organisation access and shared workflow across two sessions", async ({
           .some((a) => a instanceof CSSTransition && a.transitionProperty === "grid-template-rows");
       });
       expect(transition).toBe(true);
-      await expect(branch).toHaveAttribute("aria-expanded", String(open));
-      await expect(page.getByLabel("Edit Lighting")).toBeVisible({ visible: open });
+      await expect(control).toHaveAttribute("aria-expanded", String(open));
+      await expect(content).toBeVisible({ visible: open });
+    }
+    for (const open of [true, false]) {
+      await checkToggle(toggle, text, open);
+      await expect(page.getByLabel("Edit Lighting")).toBeVisible();
+    }
+    for (const open of [false, true]) {
+      await checkToggle(branch, page.getByLabel("Edit Lighting"), open);
     }
     await page.getByLabel("Edit Production").click();
     await page.getByLabel("Reports to").selectOption({ label: "Lighting" });
