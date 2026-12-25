@@ -357,8 +357,13 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect(page.getByRole("dialog").getByText(/assignment changed/)).toBeVisible({
       timeout: 8000,
     });
-    await page.getByText("Claim task", { exact: true }).click();
-    await expect(page.getByText("Release claim")).toBeVisible();
+    await page.getByText("Start task", { exact: true }).click();
+    const taskDialog = page.getByRole("dialog");
+    await expect(taskDialog.getByText("Started by Alex Morgan", { exact: true })).toBeVisible();
+    await taskDialog.getByRole("button", { name: "Release task" }).click();
+    await expect(taskDialog.getByText("Started by Alex Morgan", { exact: true })).toHaveCount(0);
+    await taskDialog.getByRole("button", { name: "Start task" }).click();
+    await expect(taskDialog.getByRole("button", { name: "Release task" })).toBeVisible();
     await page.getByLabel("Comment").fill("Rig diagram attached");
     await page.getByLabel("Evidence link").fill("https://example.org/rig");
     await page.getByLabel("Ping a member").selectOption({ label: "Sam Lee" });
@@ -366,7 +371,7 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect(page.getByText("View evidence ↗")).toBeVisible();
     await sam.getByRole("link", { name: /My work/ }).click();
     await expect(sam.getByText("Rig diagram attached")).toBeVisible({ timeout: 8000 });
-    await expect(sam.getByText(/Claimed by Alex Morgan/)).toBeVisible();
+    await expect(sam.getByText(/Started by Alex Morgan/)).toBeVisible();
     await sam.screenshot({ path: testInfo.outputPath("personal.png") });
     await sam.getByText("Mark read").click();
     await expect(sam.getByText("Mark read")).toHaveCount(0);

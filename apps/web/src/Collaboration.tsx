@@ -251,7 +251,9 @@ export function TeamControls({
                   {options(team.data.members.filter((m) => !task.members?.includes(m.id)))}
                 </select>
               </label>
-              <small>Other assignees stay assigned. Your claim will be released.</small>
+              <small>
+                Other assignees stay assigned. You’ll release the task if you’ve started it.
+              </small>
               <button className="outline" type="submit" disabled={busy}>
                 Confirm handover
               </button>
@@ -313,7 +315,8 @@ export function Entries({ items, zone }: { items: Life["history"]; zone: string 
         <div key={h.id} className="entry">
           <small>{new Date(h.created).toLocaleString("en-GB", { timeZone: zone })}</small>
           <div>
-            <strong>{h.name}</strong> · {h.action.replace(".v1", "").replaceAll(".", " ")}{" "}
+            <strong>{h.name}</strong> ·{" "}
+            {h.action === "claimed" ? "started" : h.action.replace(".v1", "").replaceAll(".", " ")}{" "}
             {h.recipient} {h.title && ` · ${h.title}`}
           </div>
           {h.note && <p>{h.note}</p>}

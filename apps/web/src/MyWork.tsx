@@ -127,7 +127,7 @@ export function MyWork({
                       </button>
                       <small>
                         {event.name} · {task.owner}
-                        {task.claimant && ` · Claimed by ${task.claimant}`}
+                        {task.claimant && ` · Started by ${task.claimant}`}
                         {task.review && " · Needs review"}
                         {task.pending && task.canApprove && " · Your decision"}
                       </small>

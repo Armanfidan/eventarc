@@ -340,7 +340,7 @@ export function EventPage({
           ? late(n)
           : filter === "Blocked"
             ? n.blocked
-            : filter === "Unclaimed"
+            : filter === "Not started"
               ? !n.done && !n.claimant
               : filter === "Mine"
                 ? n.mine
@@ -366,7 +366,7 @@ export function EventPage({
           <small>
             {n.owner}
             {["High", "Urgent"].includes(n.priority) && ` · ${n.priority} priority`}
-            {n.claimant && ` · Claimed by ${n.claimant}`}
+            {n.claimant && ` · Started by ${n.claimant}`}
             {n.blocked ? ` · Waiting for ${n.blockers.join(", ")}` : ""}
           </small>
         </span>
@@ -577,7 +577,7 @@ export function EventPage({
                     <option value="">All tasks</option>
                     {[
                       "Mine",
-                      "Unclaimed",
+                      "Not started",
                       "Overdue",
                       "Blocked",
                       "Review",
@@ -760,7 +760,7 @@ export function EventPage({
               {focus.mode === "approval" && focus.missingApprover && (
                 <p className="red">No approver assigned to {focus.missingApprover}</p>
               )}
-              {focus.claimant && <p>Claimed by {focus.claimant}</p>}
+              {focus.claimant && <p>Started by {focus.claimant}</p>}
               {active &&
                 focus.mine &&
                 !focus.done &&
@@ -773,7 +773,7 @@ export function EventPage({
                     disabled={busy}
                     onClick={() => run(focus.claimedByMe ? "release" : "claim", { item: focus.id })}
                   >
-                    {focus.claimedByMe ? "Release claim" : "Claim task"}
+                    {focus.claimedByMe ? "Release task" : "Start task"}
                   </button>
                 )}
               {focus.completedBy && (

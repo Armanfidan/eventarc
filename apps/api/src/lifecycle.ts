@@ -577,7 +577,8 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
       } else if (action === "claim" || action === "release") {
         if (!n.mine || n.mode === "automatic" || n.done || n.pending)
           fail(403, "Open assignment required");
-        if (action === "claim" ? !!n.claimant : !n.claimedByMe) fail(409, "Claim changed");
+        if (action === "claim" ? !!n.claimant : !n.claimedByMe)
+          fail(409, "Task start status changed. Refresh and try again.");
         await c.query("update assignments set claimant=$4 where org=$1 and event=$2 and item=$3", [
           ...args,
           item,
