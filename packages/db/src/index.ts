@@ -33,5 +33,13 @@ export function migrateLocal(db: Database) {
 
 // API and worker only. Local seed, reset, migration and test commands never use this URL.
 export function connectRuntime(): Database {
-  return isHosted() ? drizzle(new Pool(databaseOptions()), { schema }) : connect();
+  return isHosted()
+    ? drizzle(
+        new Pool({
+          ...databaseOptions(),
+          ...(process.env.VERCEL === "1" ? { max: 4, idleTimeoutMillis: 5000 } : {}),
+        }),
+        { schema },
+      )
+    : connect();
 }

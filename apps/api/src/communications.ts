@@ -77,9 +77,10 @@ export function communications(app: FastifyInstance, db: Database) {
     res.raw.on("close", () => {
       closed = true;
     });
+    const deadline = process.env.VERCEL === "1" ? Date.now() + 90000 : Infinity;
     async function* events() {
       let previous = "";
-      for (let i = 0; !closed && !stopping; i++) {
+      for (let i = 0; !closed && !stopping && Date.now() < deadline; i++) {
         const allowed = await pool.query(
           "select 1 from sessions s join memberships m using(actor) where s.hash=$1 and s.expires>now() and m.org=$2 and s.actor=$3",
           [hash, req.org, req.actor.id],

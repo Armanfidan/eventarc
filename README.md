@@ -1,5 +1,7 @@
 # eventArc
 
+See the [Vercel pilot guide](docs/VERCEL.md) for branch-specific configuration, checks and release steps.
+
 See [Shared API and independent clients](docs/API.md) for the v1 contract, standalone web build, runtime configuration and upgrade order.
 
 A local event planning workspace for AYA Nights and Lone Collective. See the [implementation plan](IMPLEMENTATION_PLAN.md) for delivery milestones. For a local pilot, use the [operations runbook](docs/OPERATIONS.md) and [guided rehearsal and feedback form](docs/PILOT.md).

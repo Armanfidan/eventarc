@@ -18,6 +18,7 @@ try {
  (select count(*)::int from notifications where email_state='failed') as failed_notifications,
  (select count(*)::int from invitation_outbox o join invitations i on (i.org,i.id)=(o.org,o.invitation)
  where o.sent is null and attempts>=6 and i.accepted is null and i.expires>now()) as failed_invites`);
+  const scheduled = process.env.EVENTARC_SCHEDULED === "1";
   const ready = await fetch(process.env.API_READY_URL ?? `http://127.0.0.1:${runtime.port}/ready`, {
     signal: AbortSignal.timeout(3000),
   })
@@ -27,14 +28,14 @@ try {
   if (
     !ready ||
     status.heartbeat_age_seconds === null ||
-    status.heartbeat_age_seconds > 45 ||
-    status.lag_seconds > 60 ||
+    status.heartbeat_age_seconds > (scheduled ? 2100 : 45) ||
+    status.lag_seconds > (scheduled ? 2100 : 60) ||
     status.failed_notifications ||
     status.failed_invites
   )
     process.exitCode = 1;
 } catch {
-  console.error("Cannot check the local queue. Check PostgreSQL and migration status.");
+  console.error("Cannot check the queue. Check PostgreSQL and migration status.");
   process.exitCode = 1;
 } finally {
   await db.$client.end();

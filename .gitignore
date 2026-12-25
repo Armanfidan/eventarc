@@ -11,3 +11,5 @@ coverage/
 .pnpm-store/
 .playwright/
 .pilot/
+.vercel/
+server-build/

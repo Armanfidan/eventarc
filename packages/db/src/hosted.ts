@@ -4,7 +4,10 @@ import type { Pool, PoolClient } from "pg";
 
 function migrations() {
   const rows = readMigrationFiles({
-    migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
+    migrationsFolder:
+      process.env.VERCEL === "1"
+        ? "packages/db/migrations"
+        : fileURLToPath(new URL("../migrations", import.meta.url)),
   });
   // Keep applied pilot migrations immutable. Only the initial access migration seeds tenants.
   const access = rows[1];

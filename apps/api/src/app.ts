@@ -77,7 +77,7 @@ const error = object({ message: string, requestId: string });
 const errors = { 401: error, 400: error, 403: error, 404: error, 500: error };
 const params = object({ id: uuid });
 
-export async function buildApp(db: Database, logger = false) {
+export async function buildApp(db: Database, logger = false, vercel = false) {
   const app = Fastify({
     trustProxy: runtime.proxy,
     // Older web builds used the demo prefix and the activate verb.
@@ -120,6 +120,7 @@ export async function buildApp(db: Database, logger = false) {
   if (runtime.hosted) {
     await app.register(rateLimit, {
       max: 300,
+      keyGenerator: (req) => (vercel ? String(req.headers["x-real-ip"] || req.ip) : req.ip),
       timeWindow: "1 minute",
       global: false,
       allowList: (req) => req.url === "/ready" || req.url === "/health",

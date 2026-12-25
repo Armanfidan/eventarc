@@ -17,18 +17,29 @@ type Message = InboxData["messages"][number];
 const date = (stamp: string, timeZone?: string) =>
   new Date(stamp).toLocaleString("en-GB", { timeZone, dateStyle: "medium", timeStyle: "short" });
 
+const polling = import.meta.env.VITE_UPDATES === "poll";
+
 export function useUpdates(org: string) {
   const client = useQueryClient();
   const [live, setLive] = useState(false);
   const fallback = useQuery({
     queryKey: ["changes", org],
-    queryFn: () => request("workflow/changes", org),
+    queryFn: async () => {
+      if (!polling) return request("workflow/changes", org);
+      const response = await fetch("/api/v1/workflow/changes", {
+        headers: { "x-organisation": org },
+      });
+      if (response.status === 401 || response.status === 403) location.assign("/");
+      if (!response.ok) throw Error("Unable to check for changes");
+      return response.json();
+    },
     enabled: !live,
-    refetchInterval: 3000,
-    refetchIntervalInBackground: true,
+    refetchInterval: polling ? 20000 : 3000,
+    refetchIntervalInBackground: !polling,
     retry: false,
   });
   useEffect(() => {
+    if (polling) return;
     const controller = new AbortController();
     const { signal } = controller;
     async function listen() {

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "pnpm build:vercel",
+  "outputDirectory": "apps/web/dist",
+  "regions": ["fra1"],
+  "functions": {
+    "api/handler.js": {
+      "includeFiles": "packages/db/migrations/**",
+      "maxDuration": 120
+    },
+    "api/scheduled.js": {
+      "includeFiles": "packages/db/migrations/**",
+      "maxDuration": 300,
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "delivery": { "schedule": "*/15 * * * *", "function": "api/scheduled" }
+  },
+  "rewrites": [
+    { "source": "/api/v1/:path*", "destination": "/api/handler?__arc=v1/:path*" },
+    { "source": "/api/ready", "destination": "/api/handler?__arc=ready" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

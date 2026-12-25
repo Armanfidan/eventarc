@@ -6,7 +6,8 @@ test("Authenticated stream, assignment links and previewed reminders reach the i
   page,
   request,
 }, info) => {
-  test.setTimeout(50000);
+  const poll = process.env.VITE_UPDATES === "poll";
+  test.setTimeout(poll ? 100000 : 50000);
   page.setDefaultTimeout(8000);
   await page.goto("/");
   await page.getByRole("link", { name: "Sign in" }).click();
@@ -52,16 +53,19 @@ test("Authenticated stream, assignment links and previewed reminders reach the i
         version,
       })
     ).id;
-    const stream = page.waitForResponse(
-      (r) =>
-        r.url().endsWith("/workflow/stream") &&
-        r.headers()["content-type"]?.includes("text/event-stream"),
+    const stream = page.waitForResponse((r) =>
+      poll
+        ? r.url().endsWith("/workflow/changes") && r.ok()
+        : r.url().endsWith("/workflow/stream") &&
+          r.headers()["content-type"]?.includes("text/event-stream"),
     );
     await page.goto(`/${org}/inbox`);
     await stream;
     await expect(page.getByText("You’re all caught up.")).toBeVisible();
     await api(`demo/events/${event}/activate`, {});
-    await expect(page.locator(".noticeToast")).toContainText("New assignment");
+    await expect(page.locator(".noticeToast")).toContainText("New assignment", {
+      timeout: poll ? 25000 : 5000,
+    });
     await page.locator(".noticeToast").getByLabel("Dismiss notification").click();
     await page.getByRole("button", { name: /assignment.*Book audio engineer/i }).click();
     await expect(
@@ -77,7 +81,7 @@ test("Authenticated stream, assignment links and previewed reminders reach the i
     await page.getByText("Save schedule").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.getByRole("link", { name: /Inbox/ }).click();
-    await expect(page.locator(".noticeRow")).toHaveCount(2, { timeout: 21000 });
+    await expect(page.locator(".noticeRow")).toHaveCount(2, { timeout: poll ? 45000 : 21000 });
     await page.setViewportSize({ width: 390, height: 850 });
     await page.screenshot({ path: info.outputPath("inbox.png"), fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
