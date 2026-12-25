@@ -14,6 +14,7 @@ export type Point = { x: number; y: number };
 export type Layout = {
   positions: Map<string, Point>;
   frames?: Map<string, { width: number; height: number }>;
+  boundaries?: { title: string; y: number; width: number }[];
   bands: { owner: string; x: number; width: number; height: number }[];
 };
 
@@ -25,6 +26,7 @@ export function visible(
   search: string,
   relation: string,
   grouped = false,
+  lanes = false,
 ) {
   const parent = new Map(
     graph.edges.filter((e) => e.kind === "contains").map((e) => [e.target, e.source]),
@@ -32,6 +34,7 @@ export function visible(
   const visible = new Map<string, string>();
   const totals = new Map<string, number>();
   for (const n of graph.nodes) {
+    if (lanes && n.kind === "anchor") continue;
     if (!stage && n.gate === "closure") continue;
     if (filter && !n.flags.includes(filter)) continue;
     if (search && !`${n.title} ${n.owner}`.toLowerCase().includes(search.toLowerCase())) continue;
@@ -72,7 +75,7 @@ export function visible(
       unique.set(key, { source, target, kind: e.kind });
   }
   const edges = [...unique.values()];
-  if (relation === "workflow")
+  if (relation === "workflow" && !lanes)
     edges.push(...stageLinks(nodes, edges, grouped ? parent : undefined));
   // List mode follows the same boundaries as the graph, even for reordered items.
   const rank = (n: Vertex) =>
@@ -91,9 +94,10 @@ export function visible(
 export async function arrange(
   nodes: Vertex[],
   edges: Arc[],
-  lanes: boolean,
+  lanes: false | "full" | "pre",
   hierarchy?: Arc[],
 ): Promise<Layout> {
+  if (lanes) return arrangeLanes(nodes, edges, lanes === "full");
   if (hierarchy) return arrangeGroups(nodes, edges, hierarchy);
   const result = await engine.layout({
     id: "root",
@@ -111,33 +115,46 @@ export async function arrange(
   });
   const positions = new Map<string, Point>();
   for (const n of result.children ?? []) positions.set(n.id, { x: n.x ?? 0, y: n.y ?? 0 });
-  const bands: Layout["bands"] = [];
-  if (lanes) {
-    const groups = new Map<string, Vertex[]>();
-    for (const n of nodes) {
-      const group = groups.get(n.owner) ?? [];
-      group.push(n);
-      groups.set(n.owner, group);
-    }
-    let left = 0;
-    const height = Math.max(...Array.from(positions.values(), (p) => p.y)) + H + 74;
-    for (const [owner, group] of groups) {
-      const ends: number[] = [];
-      for (const n of group.sort(
-        (a, b) => (positions.get(a.id)?.y ?? 0) - (positions.get(b.id)?.y ?? 0),
-      )) {
-        const y = (positions.get(n.id)?.y ?? 0) + 48;
-        let col = ends.findIndex((end) => end < y);
-        if (col === -1) col = ends.length;
-        ends[col] = y + H + 12;
-        positions.set(n.id, { x: left + 20 + col * (W + 24), y });
+  return { positions, bands: [] };
+}
+
+// Each role gets one column. Fill rows with work whose visible predecessors
+// are already above the row, reserving a clear gap for each stage boundary.
+function arrangeLanes(nodes: Vertex[], edges: Arc[], full: boolean): Layout {
+  const positions = new Map<string, Point>();
+  const owners = [...new Set(nodes.map((n) => n.owner))];
+  const stride = W + 48;
+  const width = owners.length * stride - 8;
+  const inputs = new Map(
+    nodes.map((n) => [n.id, edges.filter((e) => e.target === n.id).map((e) => e.source)]),
+  );
+  let y = 56;
+  const boundaries = [{ title: "Start", y, width }];
+  for (const gate of full ? ["delivery", "closure"] : ["delivery"]) {
+    const pending = new Map(nodes.filter((n) => n.gate === gate).map((n) => [n.id, n]));
+    y += pending.size ? 40 : 64;
+    while (pending.size) {
+      const row = new Map<string, Vertex>();
+      for (const n of pending.values()) {
+        if (!row.has(n.owner) && !inputs.get(n.id)?.some((id) => pending.has(id)))
+          row.set(n.owner, n);
       }
-      const width = 16 + ends.length * (W + 24);
-      bands.push({ owner, x: left, width, height });
-      left += width + 8;
+      if (!row.size) throw Error("Circular lane dependency");
+      for (const [owner, n] of row) {
+        positions.set(n.id, { x: owners.indexOf(owner) * stride + 20, y });
+        pending.delete(n.id);
+      }
+      y += H + 40;
     }
+    boundaries.push({ title: gate === "delivery" ? "Event Complete" : "End", y, width });
   }
-  return { positions, bands };
+  const bands = owners.map((owner, i) => ({
+    owner,
+    x: i * stride,
+    width: stride - 8,
+    height: y + 28,
+  }));
+  return { positions, bands, boundaries };
 }
 
 // Project cross-boundary links onto sibling boxes for layout only. The canvas

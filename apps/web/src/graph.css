@@ -186,6 +186,41 @@
   padding: 11px 22px;
   color: #444b69;
 }
+.graphCanvas .lane strong {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.graphCanvas .stageBoundary {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #455171;
+  font-size: 13px;
+}
+.stageBoundary::before,
+.stageBoundary::after,
+.boundaryKey::before {
+  content: "";
+  border-top: 2px dashed #929fbb;
+  width: 24px;
+}
+.stageBoundary::after {
+  flex: 1;
+}
+.stageBoundary strong {
+  background: #f8f9fd;
+  padding: 4px 10px;
+  border: 1px solid #cbd3e6;
+  border-radius: 14px;
+}
+.boundaryKey {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
 .graphHint {
   margin: 11px 0;
   font-size: 12px;

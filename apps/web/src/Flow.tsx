@@ -104,7 +104,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     [graph],
   );
   const { nodes, edges, totals } = useMemo(
-    () => visible(graph, mode !== 0, full, filter, search.trim(), relation, mode === 1),
+    () => visible(graph, mode !== 0, full, filter, search.trim(), relation, mode === 1, mode === 2),
     [graph, mode, full, filter, search, relation],
   );
   const current = byId.get(selected);
@@ -118,7 +118,12 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     let active = true;
     fail(false);
     if (nodes.length)
-      arrange(nodes, edges, mode === 2, mode === 1 ? graph.edges : undefined)
+      arrange(
+        nodes,
+        edges,
+        mode === 2 ? (full ? "full" : "pre") : false,
+        mode === 1 ? graph.edges : undefined,
+      )
         .then((next) => {
           if (active) setLayout(next);
         })
@@ -128,7 +133,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     return () => {
       active = false;
     };
-  }, [nodes, edges, mode, graph.edges]);
+  }, [nodes, edges, mode, graph.edges, full]);
   function frameGraph(instance: ReactFlowInstance, scene: Layout) {
     const bounds = canvas.current?.getBoundingClientRect();
     if (!bounds || !scene.positions.size) return;
@@ -139,7 +144,8 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       );
     const top = Math.min(...points.map((p) => p.y));
     // Keep the first step visible in wide, parallel workflows. Pan down for later stages.
-    const zoom = Math.min(1, Math.max(0.5, (bounds.width - 32) / (right - left)));
+    const width = scene.boundaries?.[0].width ?? right - left;
+    const zoom = Math.min(1, Math.max(0.5, (bounds.width - 32) / width));
     const first = nodes.find((n) => n.kind !== "anchor");
     const focus =
       mode === 0 && first
@@ -153,7 +159,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       );
     let y = 24 - top * zoom;
     if (mode === 2) {
-      x = 12;
+      x = Math.max(12, (bounds.width - width * zoom) / 2);
       y = 12;
     }
     instance.setViewport({ x, y, zoom });
@@ -252,6 +258,19 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       zIndex: -1,
       className: "lane",
     });
+  for (const boundary of layout?.boundaries ?? [])
+    cards.push({
+      id: `boundary-${boundary.title}`,
+      type: "band",
+      data: { label: boundary.title },
+      position: { x: 0, y: boundary.y - 14 },
+      width: boundary.width,
+      height: 28,
+      selectable: false,
+      connectable: false,
+      zIndex: -1,
+      className: "stageBoundary",
+    });
   const lines: Edge[] = edges.map((e) => {
     const lit =
       (e.source === selected || links.impact.includes(e.source)) && links.impact.includes(e.target);
@@ -269,6 +288,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     };
   });
   function related(title: string, ids: string[]) {
+    if (mode === 2) ids = ids.filter((id) => byId.get(id)?.kind !== "anchor");
     return (
       ids.length > 0 && (
         <div className="related">
@@ -421,7 +441,11 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
         {relation === "workflow" && (
           <>
             <span>━ Prerequisite</span>
-            <span style={{ color: colors.stage }}>━ Stage</span>
+            {mode === 2 ? (
+              <span className="boundaryKey">Stage boundary</span>
+            ) : (
+              <span style={{ color: colors.stage }}>━ Stage</span>
+            )}
           </>
         )}
         {editing && mode !== 3

@@ -27,6 +27,7 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
       title: `Work ${i}`,
       role: roles[i % 2].id,
       parent: i % 10 ? i - (i % 10) : null,
+      gate: i >= 140 ? "closure" : "delivery",
       offset: i - 160,
       needs: i % 10 > 1 ? [i - 1] : [],
       anchor: i % 10 === 3 ? i - 1 : "start",
@@ -100,11 +101,41 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
     await page.getByRole("button", { name: "Role lanes" }).click();
     expect(goal.owner).toContain("Production");
     expect(goal.owner).toContain("Design");
-    await expect(page.locator(".lane")).toHaveCount(4, { timeout: 12000 });
+    await expect(page.locator(".lane")).toHaveCount(3, { timeout: 12000 });
+    await expect(page.locator(".anchor")).toHaveCount(0);
+    await expect(page.locator(".stageBoundary")).toHaveText(["Start", "Event Complete", "End"]);
+    await expect(page.locator(".react-flow__edge")).toHaveCount(
+      graph.edges.filter((e) => e.kind === "requires").length,
+    );
+    const boundaries = await page.locator(".stageBoundary").evaluateAll((els) =>
+      els.map((el) => ({
+        top: el.getBoundingClientRect().top,
+        bottom: el.getBoundingClientRect().bottom,
+        style: getComputedStyle(el, "::after").borderTopStyle,
+      })),
+    );
+    expect(boundaries.every((b) => b.style === "dashed")).toBe(true);
+    const work = await page.locator(".flowNode").evaluateAll((els) =>
+      els.map((el) => ({
+        number: Number(el.getAttribute("aria-label")?.split(" ")[1]),
+        top: el.getBoundingClientRect().top,
+        bottom: el.getBoundingClientRect().bottom,
+      })),
+    );
+    expect(work).toHaveLength(150);
+    for (const card of work) {
+      const phase = card.number >= 140 ? 1 : 0;
+      expect(card.top).toBeGreaterThan(boundaries[phase].bottom);
+      expect(card.bottom).toBeLessThan(boundaries[phase + 1].top);
+    }
     await checkLifecycleLinks();
     await page.getByRole("button", { name: "Work 1", exact: true }).press("Enter");
     await expect(page.locator(".related")).toContainText(["Downstream impact"]);
     await page.screenshot({ path: info.outputPath("lanes.png") });
+    await page.getByLabel("Lifecycle range").selectOption("pre");
+    await expect(page.locator(".stageBoundary")).toHaveText(["Start", "Event Complete"]);
+    await expect(page.locator(".flowNode")).toHaveCount(140);
+    await page.getByLabel("Lifecycle range").selectOption("full");
     await page.setViewportSize({ width: 390, height: 840 });
     await page.getByRole("button", { name: "List", exact: true }).press("Enter");
     await page.getByLabel("Search workflow").fill("Work 11");
