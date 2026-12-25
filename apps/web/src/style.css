@@ -454,17 +454,21 @@ progress::-moz-progress-bar {
 .queue strong {
   font-weight: 570;
 }
+:root {
+  --popup-shadow: 0 25px 90px #1415382e;
+  --resting-shadow: 0 2px 6px #14153812;
+}
 dialog {
   padding: 28px;
   width: min(474px, 94vw);
   border: 0;
   border-radius: 18px;
-  box-shadow: 0 25px 90px #1415382e;
+  box-shadow: var(--popup-shadow);
   color: inherit;
   max-height: 92dvh;
 }
 dialog::backdrop {
-  background: rgb(22 23 44 / 7.2%);
+  background: transparent;
   backdrop-filter: blur(10px);
 }
 .close {
