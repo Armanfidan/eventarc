@@ -403,6 +403,7 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
     await editor.getByText("+ Add field").click();
     await editor.locator(".fieldRow[open]").getByLabel("Field label").fill("Ticket link");
     await click("Add milestone");
+    await expect(editor.locator(".fieldRow[open]")).toHaveCount(0);
     await editor
       .getByRole("textbox", { name: "Name", exact: true, disabled: false })
       .fill("Doors open");
@@ -426,8 +427,15 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
     await prerequisite.check();
     await dependent.check();
     await click("Done");
-    await editor.locator(".stepSummary").filter({ hasText: "Final review" }).click();
+    const checkpoint = editor.locator(".step-checkpoint > .stepSummary");
+    await expect(checkpoint).toHaveAttribute("aria-expanded", "true");
     await editor.locator(".step-checkpoint").getByText("Add task").click();
+    await expect(checkpoint).toHaveAttribute("aria-expanded", "false");
+    await expect(editor.locator(".stepSummary[aria-expanded=true]")).toHaveCount(1);
+    const newTaskName = editor.locator(".step-checkpoint .step-task .stepSettings input").first();
+    await expect(newTaskName).toBeFocused();
+    await expect(editor.locator(".step-checkpoint > .stepDetails")).toHaveCount(0);
+    await expect(newTaskName).toBeInViewport();
     await editor
       .getByRole("textbox", { name: "Name", exact: true, disabled: false })
       .fill("Review assets");
@@ -481,7 +489,12 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
       .locator(".stepFacts")
       .getByRole("button", { name: "Produce artwork", exact: true })
       .click();
-    await expect(overview.locator(".stepFacts").first()).toBeFocused();
+    await expect(overview.locator(".stepFacts")).toHaveCount(1);
+    await expect(overview.locator(".stepFacts")).toBeFocused();
+    await expect(overview.locator(".step-checkpoint > .stepSummary")).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
     await expect(overview.locator("input,select")).toHaveCount(0);
     await overview.getByRole("button", { name: "Automation" }).click();
     const automation = page.getByRole("dialog", { name: "Blueprint automation" });
@@ -720,6 +733,8 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     await expect(approve.locator(".prereqOptions")).not.toContainText("Untitled");
     await expect(approve.getByRole("checkbox", { name: /Produce artwork/ })).toBeChecked();
     await approve.getByRole("button", { name: "Done", exact: true }).click();
+    await editor.locator(".workflowSteps > .step-task > .stepSummary").click();
+    await expect(summary("Approve artwork")).toHaveAttribute("aria-expanded", "false");
     await editor
       .locator(".workflowSteps > .step-task")
       .getByRole("textbox", { name: "Name", exact: true })

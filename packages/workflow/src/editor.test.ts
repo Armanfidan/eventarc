@@ -34,13 +34,13 @@ test("the lifecycle hides implied edges without rewriting stored prerequisites",
   ).toBe(true);
 });
 test("dragging groups and tasks preserves parents, dependencies, expansion and date anchors", () => {
-  const first = moveStep(steps, 4, 0, [0, 3]);
-  expect(first?.expanded).toEqual([1, 4]);
-  const second = moveStep(first?.steps ?? [], 4, 2, []);
+  const first = moveStep(steps, 4, 0, 3);
+  expect(first?.expanded).toBe(4);
+  const second = moveStep(first?.steps ?? [], 4, 2, null);
   const result = validate(second?.steps ?? []);
   expect(result.map((n) => n.title)).toEqual(["Finance", "Production", "C", "A", "B"]);
   expect(result[2]).toMatchObject({ parent: 1, needs: [3, 4], anchor: 3 });
-  expect(moveStep(result, 2, 0, [], true)?.steps.at(-1)).toMatchObject({ title: "C", parent: 0 });
+  expect(moveStep(result, 2, 0, null, true)?.steps.at(-1)).toMatchObject({ title: "C", parent: 0 });
 });
 test("prerequisite choices exclude incomplete entries", () => {
   for (const change of [
@@ -62,8 +62,8 @@ test("placing a milestone after the event moves its entire subtree and preserves
   const late = placeStep(nested, 0, "closure");
   expect(late.map((n) => n.gate)).toEqual(["closure", "closure", "closure", "closure", "delivery"]);
   expect(validate(late)[3].anchor).toBe(1);
-  expect(moveStep(late, 4, 0, [])?.steps[0].gate).toBe("closure");
-  expect(moveStep(late, 2, 4, [], true)?.steps.at(-1)?.gate).toBe("delivery");
+  expect(moveStep(late, 4, 0, null)?.steps[0].gate).toBe("closure");
+  expect(moveStep(late, 2, 4, null, true)?.steps.at(-1)?.gate).toBe("delivery");
 });
 
 test("stage links enter and leave each phase without skipping work", () => {
@@ -109,7 +109,7 @@ test("entering a checkpoint redirects external prerequisites and keeps internal 
     [5, true],
     [6, false],
   ] as const) {
-    const result = validate(moveStep(input, 1, to, [], inside)?.steps ?? []);
+    const result = validate(moveStep(input, 1, to, null, inside)?.steps ?? []);
     const a = result.findIndex((n) => n.title === "A");
     const review = result.findIndex((n) => n.title === "Review");
     expect(result[a].parent).toBe(review);
@@ -126,6 +126,6 @@ test("reject a move when the destination checkpoint depends on downstream work",
     { title: "Review", kind: "checkpoint", parent: 0, role: null, offset: 0, needs: [2] },
     5,
   );
-  expect(() => moveStep([...steps, checkpoint], 1, 5, [], true)).toThrow(/Circular/);
+  expect(() => moveStep([...steps, checkpoint], 1, 5, null, true)).toThrow(/Circular/);
   expect(steps[1].parent).toBe(0);
 });

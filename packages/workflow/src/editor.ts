@@ -54,7 +54,7 @@ export function moveStep(
   steps: NodeSpec[],
   from: number,
   to: number,
-  expanded: number[],
+  expanded: number | null,
   inside = false,
 ) {
   const source = steps[from],
@@ -71,7 +71,7 @@ export function moveStep(
   const index = new Map(order.map((id, i) => [id, i]));
   const remap = (id: number) => index.get(id) ?? id;
   return {
-    expanded: expanded.map(remap),
+    expanded: expanded === null ? null : remap(expanded),
     steps: placeStep(
       order.map((id) => {
         const n = reparented[id];

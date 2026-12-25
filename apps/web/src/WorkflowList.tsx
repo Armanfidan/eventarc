@@ -36,8 +36,8 @@ type ListProps = {
   setSteps: (nodes: NodeSpec[]) => void;
   owner: Owner;
   remove: (i: number) => void;
-  expanded: number[];
-  setExpanded: (items: number[]) => void;
+  expanded: number | null;
+  setExpanded: (item: number | null) => void;
   reveal: (i: number) => void;
 };
 function deadline(n: NodeSpec, steps: NodeSpec[]) {
@@ -221,7 +221,7 @@ export function WorkflowList({
       </option>
     ));
     return (
-      <fieldset className="stepSettings" disabled={!expanded.includes(i)}>
+      <fieldset className="stepSettings" disabled={expanded !== i}>
         <div className="pair">
           <label>
             Name
@@ -411,7 +411,7 @@ export function WorkflowList({
             const result = moveStep(steps, from, to, expanded, inside);
             if (result) {
               setSteps(result.steps);
-              setExpanded(result.expanded);
+              if (expanded !== null) setExpanded(result.expanded);
             }
           })
         }
@@ -457,7 +457,7 @@ export function WorkflowCards({
       });
     }
     const Icon = n.kind === "milestone" ? Flag : n.kind === "checkpoint" ? Diamond : SquareCheck;
-    const open = expanded.includes(i);
+    const open = expanded === i;
     const children = steps.flatMap((s, j) => (s.parent === i ? [j] : []));
     return (
       <fieldset
@@ -500,7 +500,7 @@ export function WorkflowCards({
           aria-controls={open ? `${prefix}-settings-${i}` : undefined}
           className="stepSummary"
           onPointerDown={move ? startDrag : undefined}
-          onClick={() => setExpanded(open ? expanded.filter((j) => j !== i) : [...expanded, i])}
+          onClick={() => setExpanded(open ? null : i)}
         >
           <span className="stepSymbol">
             <Icon />
@@ -578,7 +578,22 @@ export function WorkflowCards({
   }
   return (
     <>
-      <div className="workflowSteps">
+      <div
+        className="workflowSteps"
+        onTransitionEnd={(event) => {
+          if (
+            event.propertyName !== "grid-template-rows" ||
+            !(event.target instanceof HTMLElement) ||
+            !event.target.matches(".stepDetails[data-expanded]")
+          )
+            return;
+          // Closing a taller panel above can pull the new item out of view.
+          const summary = event.target.previousElementSibling;
+          const top = summary?.closest("dialog")?.getBoundingClientRect().top ?? 0;
+          if (summary && summary.getBoundingClientRect().top < top)
+            summary.scrollIntoView({ block: "start", behavior: "smooth" });
+        }}
+      >
         {stage("Start", "delivery")}
         {roots.filter((i) => steps[i].gate !== "closure").map(card)}
         {stage("Event Complete")}

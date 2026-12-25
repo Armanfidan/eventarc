@@ -150,10 +150,10 @@ function BlueprintWorkflow({
   zone?: string;
 }) {
   const steps = deriveAssignments(plan.steps.map(normalize));
-  const [expanded, setExpanded] = useState<number[]>([]);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const [graph, setGraph] = useState(false);
   const reveal = (i: number) => {
-    setExpanded((old) => (old.includes(i) ? old : [...old, i]));
+    setExpanded(i);
     requestAnimationFrame(() => {
       const card = document.getElementById(`${plan.id}-info-${i}`);
       card?.focus({ preventScroll: true });
@@ -432,9 +432,11 @@ function Editor({
   const steps = deriveAssignments(draft);
   const [fields, setFields] = useState<Field[]>(() => eventFields(plan?.fields ?? []));
   const initial = useRef(JSON.stringify({ steps, fields }));
-  const [expanded, setExpanded] = useState<number[]>([]);
+  // Field keys and workflow positions share one open detail panel.
+  const [detail, setExpanded] = useState<string | number | null>(null);
+  const expanded = typeof detail === "number" ? detail : null;
   function reveal(i: number) {
-    setExpanded((old) => (old.includes(i) ? old : [...old, i]));
+    setExpanded(i);
     requestAnimationFrame(() => {
       const field = document.getElementById(`step-${i}`);
       field?.focus({ preventScroll: true });
@@ -447,7 +449,7 @@ function Editor({
       return;
     }
     const remap = (j: number) => (j > i ? j - 1 : j);
-    setExpanded(expanded.filter((j) => j !== i).map(remap));
+    if (expanded !== null) setExpanded(expanded === i ? null : remap(expanded));
     setSteps(
       steps
         .filter((_, j) => j !== i)
@@ -526,18 +528,20 @@ function Editor({
           <button
             className="outline"
             type="button"
-            onClick={() =>
+            onClick={() => {
+              const key = `f${crypto.randomUUID()}`;
+              setExpanded(key);
               setFields([
                 ...fields,
                 {
-                  key: `f${crypto.randomUUID()}`,
+                  key,
                   label: "",
                   type: "text",
                   options: [],
                   required: false,
                 },
-              ])
-            }
+              ]);
+            }}
           >
             + Add field
           </button>
@@ -557,8 +561,19 @@ function Editor({
               <details
                 key={f.key}
                 className="fieldRow"
-                ref={(element) => {
-                  if (element && !f.label) element.open = true;
+                open={detail === f.key}
+                onToggle={(event) => {
+                  if (event.currentTarget.open) setExpanded(f.key);
+                  else if (detail === f.key) setExpanded(null);
+                }}
+                onInvalidCapture={(event) => {
+                  if (
+                    event.currentTarget
+                      .closest("form")
+                      ?.querySelector("input:invalid, select:invalid, textarea:invalid") ===
+                    event.target
+                  )
+                    setExpanded(f.key);
                 }}
               >
                 <summary className={locked ? "fixedField" : undefined}>
@@ -686,6 +701,7 @@ function Editor({
                       className="danger"
                       type="button"
                       onClick={() => {
+                        setExpanded(null);
                         setFields(fields.filter((a) => a !== f));
                         setSteps(
                           steps.map((n) =>
@@ -716,7 +732,10 @@ function Editor({
               key={base.key}
               type="button"
               className="restoreField"
-              onClick={() => setFields([...fields, base])}
+              onClick={() => {
+                setFields([...fields, base]);
+                setExpanded(base.key);
+              }}
             >
               + Restore {base.label}
             </button>
