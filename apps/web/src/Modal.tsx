@@ -140,7 +140,10 @@ export function Modal({
       }
     } else if (!reducedMotion()) {
       animation.current = dialog.animate(
-        [{ transform: origin(dialog, null) }, { transform: "none" }],
+        [
+          { transform: origin(dialog, null), opacity: 0 },
+          { transform: "none", opacity: 1 },
+        ],
         { duration: 220, easing: "ease-out" },
       );
     }
@@ -179,9 +182,10 @@ export function Modal({
       return;
     }
     const current = getComputedStyle(dialog);
-    const start = { transform: current.transform };
+    const start = { transform: current.transform, opacity: current.opacity };
+    const end = { transform: origin(dialog, card), opacity: card ? 1 : 0 };
     animation.current?.cancel();
-    animation.current = dialog.animate([start, { transform: origin(dialog, source.current) }], {
+    animation.current = dialog.animate([start, end], {
       duration: 200,
       easing: "cubic-bezier(.4,0,.7,1)",
       fill: "forwards",
