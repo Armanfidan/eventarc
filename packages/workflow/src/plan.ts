@@ -105,7 +105,9 @@ export function validate(steps: Step[]) {
       throw Error("Automatic completion requires children or prerequisites");
     if (n.anchor === "fixed") Temporal.Instant.from(n.fixed ?? "");
     if (n.required && n.gate === "delivery" && edges[i].some((j) => nodes[j]?.gate === "closure"))
-      throw Error("Delivery cannot require closure work");
+      throw Error(
+        `Before-event work cannot depend on after-event work. Check the prerequisites for ${n.title}.`,
+      );
   }
   order(edges);
   order(nodes.map((n) => (typeof n.anchor === "number" ? [n.anchor] : [])));

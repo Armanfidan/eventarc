@@ -1,12 +1,17 @@
 import Elk, { type ElkNode } from "elkjs/lib/elk-api";
 import workerUrl from "elkjs/lib/elk-worker.min.js?url";
-import type { Arc, Graph, Vertex } from "../../../packages/workflow/src/graph";
+import {
+  type Arc,
+  type Graph,
+  type Vertex,
+  stageLinks,
+} from "../../../packages/workflow/src/graph";
 
 const engine = new Elk({ workerUrl });
 export const W = 212,
   H = 98;
 export const nodeWidth = (n: Vertex | undefined, vertical: boolean) =>
-  !vertical && n?.kind === "anchor" ? 140 : W;
+  !vertical && n?.kind === "anchor" ? (n.id.endsWith(":delivery") ? 178 : 140) : W;
 export type Point = { x: number; y: number };
 export type Layout = {
   positions: Map<string, Point>;
@@ -25,7 +30,6 @@ export function visible(
   relation: string,
   grouped = false,
 ) {
-  const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const parent = new Map(
     graph.edges.filter((e) => e.kind === "contains").map((e) => [e.target, e.source]),
   );
@@ -58,30 +62,34 @@ export function visible(
   }
   const nodes = graph.nodes.filter((n) => visible.get(n.id) === n.id);
   const unique = new Map<string, Arc & { kind: Exclude<Arc["kind"], "completion"> }>();
-  const incoming = new Set<string>();
+
   for (const e of graph.edges) {
-    if (e.kind === "completion") continue;
+    if (e.kind === "completion" || e.kind === "stage") continue;
     if (relation === "workflow" ? ["contains", "deadline"].includes(e.kind) : e.kind !== relation)
       continue;
     const source = visible.get(e.source),
       target = visible.get(e.target);
     if (!source || !target || source === target) continue;
-    // Avoid a shortcut through the middle of the boxes between two stages.
-    if (
-      grouped &&
-      e.kind === "stage" &&
-      byId.get(target)?.kind === "anchor" &&
-      nodes.some((n) => n.kind !== "anchor" && n.gate === byId.get(target)?.gate)
-    )
-      continue;
     const key = `${source}-${target}`;
-    if (e.kind === "requires") incoming.add(target);
+
     if (!unique.has(key) || e.kind === "requires")
       unique.set(key, { source, target, kind: e.kind });
   }
-  const edges = [...unique.values()].filter(
-    (e) => e.kind !== "stage" || e.target.endsWith(":closure") || !incoming.has(e.target),
-  );
+  const edges = [...unique.values()];
+  if (relation === "workflow")
+    edges.push(...stageLinks(nodes, edges, grouped ? parent : undefined));
+  // List mode follows the same boundaries as the graph, even for reordered items.
+  const rank = (n: Vertex) =>
+    n.kind === "anchor"
+      ? n.id.endsWith(":conception")
+        ? 0
+        : n.id.endsWith(":delivery")
+          ? 2
+          : 4
+      : n.gate === "closure"
+        ? 3
+        : 1;
+  nodes.sort((a, b) => rank(a) - rank(b));
   return { nodes, edges, totals };
 }
 export async function arrange(
@@ -156,7 +164,7 @@ async function arrangeGroups(
     groups.set(key, children);
   }
   const constraints = edges.filter((e) => e.kind !== "contains");
-  const roots = groups.get("root") ?? [];
+  const roots = constraints.some((e) => e.kind === "stage") ? [] : (groups.get("root") ?? []);
   const anchor = (name: string) =>
     roots.find((n) => n.kind === "anchor" && n.id.endsWith(`:${name}`));
   for (const n of roots) {

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { moveStep, ready } from "./editor";
+import { moveStep, placeStep, ready } from "./editor";
 import { project, trace } from "./graph";
 import { normalize, validate } from "./plan";
 
@@ -53,4 +53,43 @@ test("prerequisite choices exclude incomplete entries", () => {
     expect(ready([{ ...steps[1], ...change }], 0)).toBe(false);
   }
   expect(ready(steps, 2)).toBe(true);
+});
+
+test("placing a milestone after the event moves its entire subtree and preserves deadlines", () => {
+  const nested = steps.map((n, i) =>
+    i === 1 ? { ...n, kind: "checkpoint" as const } : i === 2 ? { ...n, parent: 1, needs: [] } : n,
+  );
+  const late = placeStep(nested, 0, "closure");
+  expect(late.map((n) => n.gate)).toEqual(["closure", "closure", "closure", "closure", "delivery"]);
+  expect(validate(late)[3].anchor).toBe(1);
+  expect(moveStep(late, 4, 0, [])?.steps[0].gate).toBe("closure");
+  expect(moveStep(late, 2, 4, [], true)?.steps.at(-1)?.gate).toBe("delivery");
+});
+
+test("stage links enter and leave each phase without skipping work", () => {
+  const items = steps.map((n, i) => ({
+    ...n,
+    parent: null,
+    gate: i === 4 ? ("closure" as const) : ("delivery" as const),
+    id: n.title,
+    owner: "Team",
+  }));
+  const graph = project("show", 1, items);
+  expect(graph.nodes.filter((n) => n.kind === "anchor").map((n) => n.title)).toEqual([
+    "Start",
+    "Event Complete",
+    "End",
+  ]);
+  expect(graph.edges.filter((e) => e.kind === "stage").map((e) => [e.source, e.target])).toEqual([
+    ["show:conception", "Production"],
+    ["Production", "show:delivery"],
+    ["show:conception", "A"],
+    ["C", "show:delivery"],
+    ["show:delivery", "Finance"],
+    ["Finance", "show:closure"],
+  ]);
+  expect(project("show", 1, []).edges.map((e) => [e.source, e.target])).toEqual([
+    ["show:conception", "show:delivery"],
+    ["show:delivery", "show:closure"],
+  ]);
 });

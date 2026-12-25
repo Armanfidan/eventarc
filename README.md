@@ -47,6 +47,8 @@ Invitations expire after 48 hours. Reinviting replaces the pending link. The wor
 
 Expand any row under **Fields** to set or clear its default. The six grey rows have fixed definitions. Their values can be overridden when creating an event. Use **Cover** for a default photo, or upload an individual cover on creation or under **Details → Edit details**. Without a photo, all events use the same blueprint illustration. JPEG, PNG and WebP uploads up to 12 MB are resized in the browser and stored locally.
 
+The workflow runs from **Start** through **Event Complete** to **End**. In the editor, use **Event phase** on a milestone or standalone task to choose **Before event** or **After event**. Drag it onto **Event Complete** to switch sides. Checkpoints and nested tasks follow their group. Moving work preserves deadline offsets. Before-event work cannot depend on after-event work.
+
 Expand a workflow item to add instructions, select assignees and set deadlines. A negative offset schedules the item before its reference date. Drag a grip or focus it and press the up or down arrow key to reorder. Moving a milestone keeps its children together. Drop a task on a task in another group to change its parent. Prerequisites and deadline references follow the moved items.
 
 Incomplete items stay out of the prerequisite picker. The lifecycle hides implied prerequisites. When C requires both A and B and B requires A, the diagram shows A → B → C. The picker checks A automatically when you choose B. Removing B clears inherited selections unless another prerequisite still implies them or you picked them separately. Save the draft to persist edits.
@@ -84,7 +86,7 @@ The faint lines show grouping and sequence. Use **Prerequisites** to search for 
 
 Start in **Lifecycle → Milestones**. Use the plus and minus buttons to expand or collapse individual groups. **Full workflow** shows every item. **Role lanes** groups work by assignment. Drag the background to pan and use the zoom and fit controls to navigate. **List** supports the same inspection and dependency edits by keyboard.
 
-Select an item to see its predecessors and downstream impact. **Open details** opens the existing task controls. In Workflow links, purple arrows indicate prerequisites and grey links indicate project stages. Use the relationship filter to isolate containment, deadlines or prerequisites. **Pre-event** hides closure work. Deadlines are independent of execution order.
+Select an item to see its predecessors and downstream impact. **Open details** opens the existing task controls. In Workflow links, purple arrows indicate prerequisites and grey links indicate project stages. Use the relationship filter to isolate containment, deadlines or prerequisites. **Before event** hides after-event work. Deadlines are independent of execution order.
 
 Owners and admins can drag from a prerequisite’s output handle to the dependent item’s input handle. On narrow screens the graph runs from top to bottom, except in Role lanes. Alternatively, select the dependent item, choose a prerequisite, then use **Add prerequisite** or remove one from the list. Changes to active events save immediately. In **Blueprints → Edit draft → Show lifecycle**, changes remain local until **Save draft**. Use **Edit item** to reach the corresponding form fields.
 

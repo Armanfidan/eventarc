@@ -54,9 +54,9 @@ for (const width of [1360, 390]) {
       await expect(page.locator(".flowNode").first()).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath("flow.png"), fullPage: true });
       await page.getByLabel("Lifecycle range").selectOption("pre");
-      await expect(page.getByRole("button", { name: "Closure", exact: true })).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "End", exact: true })).toHaveCount(0);
       await page.getByLabel("Lifecycle range").selectOption("full");
-      await expect(page.getByRole("button", { name: "Closure", exact: true })).toHaveCount(1);
+      await expect(page.getByRole("button", { name: "End", exact: true })).toHaveCount(1);
       await page.getByRole("button", { name: "List", exact: true }).click();
       await page.getByLabel("Graph status").selectOption("Blocked");
       await expect(page.locator(".graphList button").first()).toContainText("Blocked");

@@ -486,7 +486,9 @@ export function EventPage({
                         <p className="red">Unstaffed · {life.health.unstaffed.join(", ")}</p>
                       )}
                       <p>
-                        {life.delivery ? "Ready for delivery" : "Delivery requirements outstanding"}
+                        {life.delivery
+                          ? "Before-event work complete"
+                          : "Before-event work outstanding"}
                       </p>
                       {goals.map((n) => (
                         <button
@@ -499,7 +501,7 @@ export function EventPage({
                           <span>
                             <strong>{n.title}</strong>
                             <small>
-                              {n.gate === "closure" ? "Post-event" : "Delivery"} ·{" "}
+                              {n.gate === "closure" ? "After event" : "Before event"} ·{" "}
                               {fmt(n.due, zone)}
                             </small>
                           </span>
@@ -631,7 +633,7 @@ export function EventPage({
                         disabled={busy || !(state === "active" ? life.delivery : life.closure)}
                         onClick={() => run(state === "active" ? "deliver" : "close")}
                       >
-                        {state === "active" ? "Mark delivered" : "Close event"}
+                        {state === "active" ? "Mark event complete" : "End event"}
                       </button>
                     )}
                     <button

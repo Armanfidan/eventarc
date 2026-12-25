@@ -441,6 +441,9 @@ fieldset.assignees {
   background: #cfd4e4;
 }
 .workflowStage {
+  margin: 0;
+  border: 0;
+  min-width: 0;
   position: relative;
   display: flex;
   align-items: center;
@@ -495,4 +498,31 @@ fieldset.assignees {
   color: #676d84;
   font-weight: 400;
   margin-top: 4px;
+}
+
+.plans dialog.editor {
+  overflow-anchor: none;
+}
+.workflowStage.stageTarget {
+  background: #5145c9;
+  outline: 2px dashed #aaa1ff;
+  outline-offset: 3px;
+}
+.workflowStage.stageTarget.dropTarget {
+  background: #176456;
+}
+.workflowStage small {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.workflowStage[data-boundary] {
+  position: sticky;
+  z-index: 4;
+}
+.workflowStage[data-boundary="delivery"] {
+  top: 0;
+}
+.workflowStage[data-boundary="closure"] {
+  bottom: 0;
 }

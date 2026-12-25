@@ -362,7 +362,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
           }}
         >
           <option value="full">Full lifecycle</option>
-          <option value="pre">Pre-event</option>
+          <option value="pre">Before event</option>
         </select>
       </div>
       <div className="graphTools">
@@ -468,7 +468,12 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
         )}
       </div>
       <div className="graphHint">
-        {relation === "workflow" && <span>━ Prerequisite</span>}
+        {relation === "workflow" && (
+          <>
+            <span>━ Prerequisite</span>
+            <span style={{ color: colors.stage }}>━ Stage</span>
+          </>
+        )}
         {editing && mode !== 3
           ? "Drag between handles to add a prerequisite, or select an item."
           : "Select an item to trace its impact."}

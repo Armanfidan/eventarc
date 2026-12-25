@@ -84,15 +84,10 @@ export function project(
       editable: state === "template" || (!n.completedAt && ["active", "delivered"].includes(state)),
     };
   });
-  const incoming = new Set(edges.filter(isExecution).map((e) => e.target));
-  for (const n of nodes)
-    if (!incoming.has(n.id)) link(n.gate === "closure" ? delivery : conception, n.id, "stage");
-  link(conception, delivery, "stage");
-  link(delivery, closure, "stage");
   for (const [key, title, done] of [
-    [conception, "Conception", true],
-    [delivery, "Delivery", ["delivered", "closed"].includes(state)],
-    [closure, "Closure", state === "closed"],
+    [conception, "Start", true],
+    [delivery, "Event Complete", ["delivered", "closed"].includes(state)],
+    [closure, "End", state === "closed"],
   ] as const) {
     nodes.push({
       id: key,
@@ -114,6 +109,7 @@ export function project(
       editable: false,
     });
   }
+  edges.push(...stageLinks(nodes, edges));
   return { schemaVersion: 1, id, revision, nodes, edges };
 }
 export function isExecution(e: Arc) {
@@ -133,4 +129,45 @@ export function trace(graph: Graph, id: string) {
   for (const key of impact) for (const next of out.get(key) ?? []) impact.add(next);
   impact.delete(id);
   return { predecessors: [...predecessors], successors: [...successors], impact: [...impact] };
+}
+
+// Connect phase boundaries to the entries and exits of parallel work. These
+// are visual links only and do not participate in execution or completion.
+export function stageLinks(nodes: Vertex[], edges: Arc[], parent = new Map<string, string>()) {
+  const links: { source: string; target: string; kind: "stage" }[] = [];
+  const connect = (source: string, target: string) => links.push({ source, target, kind: "stage" });
+  const stage = (name: string) =>
+    nodes.find((n) => n.kind === "anchor" && n.id.endsWith(`:${name}`))?.id;
+  function root(id: string): string {
+    const up = parent.get(id);
+    return up ? root(up) : id;
+  }
+  for (const [gate, from, to] of [
+    ["delivery", "conception", "delivery"],
+    ["closure", "delivery", "closure"],
+  ]) {
+    const before = stage(from),
+      after = stage(to);
+    const work = nodes.filter((n) => n.kind !== "anchor" && n.gate === gate && !parent.has(n.id));
+    if (!work.length) {
+      if (before && after) connect(before, after);
+      continue;
+    }
+    const ids = new Set(work.map((n) => n.id));
+    const incoming = new Set<string>(),
+      outgoing = new Set<string>();
+    for (const e of edges) {
+      if (e.kind !== "requires") continue;
+      const a = root(e.source),
+        b = root(e.target);
+      if (a === b || !ids.has(a) || !ids.has(b)) continue;
+      incoming.add(b);
+      outgoing.add(a);
+    }
+    for (const { id } of work) {
+      if (before && (!incoming.has(id) || incoming.size === ids.size)) connect(before, id);
+      if (after && (!outgoing.has(id) || outgoing.size === ids.size)) connect(id, after);
+    }
+  }
+  return links;
 }

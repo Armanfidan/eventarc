@@ -18,6 +18,16 @@ export function ready(steps: NodeSpec[], i: number) {
   );
 }
 
+// A group moves as a unit, including tasks nested under checkpoints.
+export function placeStep(steps: NodeSpec[], index: number, gate: NodeSpec["gate"]) {
+  const branch = new Set([index]);
+  for (const parent of branch)
+    steps.forEach((step, i) => {
+      if (step.parent === parent) branch.add(i);
+    });
+  return steps.map((step, i) => (branch.has(i) ? { ...step, gate } : step));
+}
+
 // Positions are the wire format for parent, prerequisite and deadline references.
 export function moveStep(
   steps: NodeSpec[],
@@ -40,17 +50,21 @@ export function moveStep(
   const remap = (id: number) => index.get(id) ?? id;
   return {
     expanded: expanded.map(remap),
-    steps: order.map((id) => {
-      const n = steps[id],
-        p = id === from ? parent : n.parent;
-      return {
-        ...n,
-        parent: p === null ? null : remap(p),
-        needs: n.needs.map(remap),
-        after: n.after == null ? n.after : remap(n.after),
-        anchor: typeof n.anchor === "number" ? remap(n.anchor) : n.anchor,
-      };
-    }),
+    steps: placeStep(
+      order.map((id) => {
+        const n = steps[id],
+          p = id === from ? parent : n.parent;
+        return {
+          ...n,
+          parent: p === null ? null : remap(p),
+          needs: n.needs.map(remap),
+          after: n.after == null ? n.after : remap(n.after),
+          anchor: typeof n.anchor === "number" ? remap(n.anchor) : n.anchor,
+        };
+      }),
+      remap(from),
+      target.gate,
+    ),
   };
 }
 

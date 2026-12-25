@@ -282,6 +282,7 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
       .evaluate(async (button) => {
         (button as HTMLButtonElement).click();
         await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
         return button.nextElementSibling
           ?.getAnimations()
           .some((t) => t instanceof CSSTransition && t.transitionProperty === "grid-template-rows");
@@ -336,9 +337,9 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
       overview.getByRole("table", { name: "Fields" }).getByText("Ticket link"),
     ).toBeVisible();
     await expect(overview.locator(".workflowStage strong")).toHaveText([
-      "Conception",
-      "Delivery",
-      "Closure",
+      "Start",
+      "Event Complete",
+      "End",
     ]);
     await expect(
       overview.locator(".step-milestone .step-checkpoint .stepSummary strong").first(),
@@ -404,9 +405,9 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
       "Doors open",
     ]);
     await expect(editor.locator(".workflowStage strong")).toHaveText([
-      "Conception",
-      "Delivery",
-      "Closure",
+      "Start",
+      "Event Complete",
+      "End",
     ]);
     const review = editor.locator(".step-milestone .step-checkpoint .step-task");
     await expect(review).toContainText("2 prerequisites");
@@ -502,6 +503,22 @@ test("field defaults, task settings, signed offsets and drag order survive publi
       .locator(".workflowSteps > .step-task")
       .getByRole("textbox", { name: "Name", exact: true })
       .fill("Follow up");
+    const follow = editor.locator(".workflowSteps > .step-task");
+    const phase = follow.getByLabel("Event phase");
+    await phase.selectOption({ label: "After event" });
+    const divider = editor.locator(".workflowStage").filter({ hasText: "Event Complete" });
+    const grip = follow.locator(".stepGrip");
+    await expect(editor.locator(".workflowStage + .step-task")).toContainText("Follow up");
+    await grip.dragTo(divider);
+    await expect(phase).toHaveValue("delivery");
+    await follow.locator(".stepSummary").click();
+    await expect(follow.locator(".stepDetails")).toHaveCount(0);
+    await grip.dragTo(divider);
+    await expect(
+      editor.locator(".workflowStage:has-text('Event Complete') + .step-task"),
+    ).toContainText("Follow up");
+    await follow.locator(".stepSummary").click();
+    await expect(phase).toHaveValue("closure");
     await editor.getByText("Save draft").click();
     await page.getByText("Publish", { exact: true }).click();
     await expect(page.getByText("published · v1")).toBeVisible();
@@ -518,6 +535,7 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     await expect(page.getByText("Activate event")).toBeVisible();
     const life = (await (await page.request.get("/api/v1/demo/events", { headers })).json())[0]
       .lifecycle;
+    expect(life.nodes[3]).toMatchObject({ title: "Follow up", gate: "closure" });
     expect(life.nodes[1]).toMatchObject({
       title: "Approve artwork",
       needs: [2],

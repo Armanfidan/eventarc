@@ -11,7 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { moveStep, ready } from "../../../packages/workflow/src/editor";
+import { moveStep, placeStep, ready } from "../../../packages/workflow/src/editor";
 import {
   execution,
   type NodeSpec,
@@ -211,12 +211,27 @@ export function WorkflowList({
 }: ListProps) {
   function add(kind: NodeSpec["kind"], parent: number | null = null) {
     const index = steps.length;
-    setSteps([...steps, normalize({ kind, parent, title: "", role: null, offset: 0 }, index)]);
+    setSteps([
+      ...steps,
+      normalize(
+        {
+          kind,
+          parent,
+          gate: parent === null ? "delivery" : steps[parent].gate,
+          title: "",
+          role: null,
+          offset: 0,
+        },
+        index,
+      ),
+    ]);
     reveal(index);
   }
   function settings(n: NodeSpec, i: number) {
-    const patch = (value: Partial<Step>) =>
-      setSteps(steps.map((s, j) => (j === i ? normalize({ ...s, ...value }, j) : s)));
+    const patch = (value: Partial<Step>) => {
+      const next = steps.map((s, j) => (j === i ? normalize({ ...s, ...value }, j) : s));
+      setSteps(value.parent != null ? placeStep(next, i, steps[value.parent].gate) : next);
+    };
     const options = steps.map(
       (x, j) =>
         i !== j && (
@@ -270,6 +285,18 @@ export function WorkflowList({
                   steps[j].kind === "milestone" ||
                   (n.kind === "task" && steps[j].kind === "checkpoint"),
               )}
+            </select>
+          </label>
+        )}
+        {n.parent === null && (
+          <label>
+            Event phase
+            <select
+              value={n.gate}
+              onChange={(e) => setSteps(placeStep(steps, i, e.target.value as NodeSpec["gate"]))}
+            >
+              <option value="delivery">Before event</option>
+              <option value="closure">After event</option>
             </select>
           </label>
         )}
@@ -385,6 +412,7 @@ export function WorkflowList({
       setExpanded={setExpanded}
       settings={settings}
       add={add}
+      place={(i, gate) => setSteps(placeStep(steps, i, gate))}
       move={(from, to, inside) => {
         const result = moveStep(steps, from, to, expanded, inside);
         if (result) {
@@ -403,11 +431,13 @@ function StepDetails({ open, id, render }: { open: boolean; id: string; render: 
     const element = panel.current;
     if (!element) return;
     if (open) {
-      // Commit the collapsed grid before opening newly mounted editor fields.
-      element.getBoundingClientRect();
-      element.dataset.expanded = "true";
       setMounted(true);
-      return;
+      // Let the collapsed controls paint before the browser calculates their full height.
+      const frame = requestAnimationFrame(() => {
+        element.getBoundingClientRect();
+        element.dataset.expanded = "true";
+      });
+      return () => cancelAnimationFrame(frame);
     }
     delete element.dataset.expanded;
     if (!mounted) return;
@@ -434,6 +464,7 @@ function StepDetails({ open, id, render }: { open: boolean; id: string; render: 
 }
 
 type CardProps = Pick<ListProps, "steps" | "owner" | "expanded" | "setExpanded"> & {
+  place?: (i: number, gate: NodeSpec["gate"]) => void;
   move?: (from: number, to: number, inside: boolean) => void;
   deadlines?: ReactNode[];
   settings: (n: NodeSpec, i: number) => ReactNode;
@@ -447,19 +478,23 @@ export function WorkflowCards({
   setExpanded,
   settings,
   add,
+  place,
   move,
 }: CardProps) {
   const prefix = useId();
   const drag = useRef<number | null>(null);
+  const [dragPhase, setDragPhase] = useState<NodeSpec["gate"]>();
   const [over, highlight] = useState<number | null>(null);
   const finish = () => {
     drag.current = null;
+    setDragPhase(undefined);
     highlight(null);
   };
   function card(i: number) {
     const n = steps[i];
     function startDrag(e: React.DragEvent) {
       drag.current = i;
+      if (n.parent === null) setDragPhase(n.gate);
       e.dataTransfer.effectAllowed = "move";
       e.dataTransfer.setData("text/plain", String(i));
     }
@@ -473,12 +508,14 @@ export function WorkflowCards({
         className={`stepCard step-${n.kind}${over === i ? " dropTarget" : ""}`}
         onDragOver={(e) => {
           if (!move || drag.current === null) return;
+          if (n.parent !== null && steps[drag.current].parent === null) return;
           e.stopPropagation();
           e.preventDefault();
           highlight(i);
         }}
         onDrop={(e) => {
           if (!move || drag.current === null) return;
+          if (n.parent !== null && steps[drag.current].parent === null) return;
           e.preventDefault();
           e.stopPropagation();
           const from = drag.current;
@@ -503,7 +540,9 @@ export function WorkflowCards({
               if (!["ArrowUp", "ArrowDown"].includes(e.key)) return;
               e.preventDefault();
               const siblings = steps.flatMap((s, j) =>
-                s.parent === n.parent && (n.parent === null || s.kind === n.kind) ? [j] : [],
+                s.parent === n.parent && (n.parent === null ? s.gate === n.gate : s.kind === n.kind)
+                  ? [j]
+                  : [],
               );
               const to = siblings[siblings.indexOf(i) + (e.key === "ArrowUp" ? -1 : 1)];
               if (to !== undefined) {
@@ -577,23 +616,43 @@ export function WorkflowCards({
     );
   }
   const roots = steps.flatMap((n, i) => (n.parent === null ? [i] : []));
-  function stage(title: string) {
+  function stage(title: string, target?: NodeSpec["gate"]) {
+    const gate = target ?? (dragPhase === "delivery" ? "closure" : "delivery");
+    const marker = !target ? -1 : gate === "delivery" ? -2 : -3;
+    const active = place && dragPhase && gate !== dragPhase;
+
     return (
-      <div className="workflowStage">
+      <fieldset
+        aria-label={title}
+        data-boundary={!target && active ? gate : undefined}
+        className={`workflowStage${active ? " stageTarget" : ""}${active && over === marker ? " dropTarget" : ""}`}
+        onDragOver={(e) => {
+          if (!active) return;
+          e.preventDefault();
+          highlight(marker);
+        }}
+        onDrop={(e) => {
+          if (!active || drag.current === null) return;
+          e.preventDefault();
+          place(drag.current, gate);
+          finish();
+        }}
+      >
         <Flag size={15} />
         <span>Stage</span>
         <strong>{title}</strong>
-      </div>
+        {active && <small>Move {gate === "delivery" ? "before" : "after"} event</small>}
+      </fieldset>
     );
   }
   return (
     <>
       <div className="workflowSteps">
-        {stage("Conception")}
+        {stage("Start", "delivery")}
         {roots.filter((i) => steps[i].gate !== "closure").map(card)}
-        {stage("Delivery")}
+        {stage("Event Complete")}
         {roots.filter((i) => steps[i].gate === "closure").map(card)}
-        {stage("Closure")}
+        {stage("End", "closure")}
       </div>
       {add && (
         <div className="stepActions rootActions">
