@@ -593,6 +593,15 @@ test("field defaults, task settings, signed offsets and drag order survive publi
   ).id;
   const headers = { origin, "x-organisation": org };
   try {
+    await page.request.post("/api/v1/team/roles", {
+      headers,
+      data: { name: "Designer", id: null, parent: null },
+    });
+    const team = await (await page.request.get("/api/v1/team", { headers })).json();
+    await page.request.post("/api/v1/team/members", {
+      headers,
+      data: { actor: team.members[0].id, permission: "owner", roles: [team.roles[0].id] },
+    });
     await page.goto(`/${org}/blueprints`);
     await page.getByText("New blueprint", { exact: true }).click();
     const editor = page.getByRole("dialog", { name: "Blueprint editor" });
@@ -631,8 +640,14 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     await offset.pressSequentially("-14");
     await expect(offset).toHaveValue("-14");
     await task.getByRole("button", { name: "Assignees" }).click();
+    await task.getByRole("checkbox", { name: "Designer" }).check();
+    await expect(task.getByRole("button", { name: "Assignees" })).toHaveText("Designer");
+    await expect(summary("Produce artwork")).toContainText("Alex Morgan");
     await task.getByRole("checkbox", { name: "Alex Morgan" }).check();
     await task.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(task.getByRole("button", { name: "Assignees" })).toHaveText(
+      "Designer, Alex Morgan",
+    );
     await summary("Produce artwork").click();
     await expect(task.locator(".stepDetails")).toHaveCount(0);
     const gripA = editor.getByRole("button", { name: "Move Produce artwork" });

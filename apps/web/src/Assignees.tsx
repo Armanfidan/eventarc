@@ -1,4 +1,3 @@
-import { assignmentLabels, type Member } from "../../../packages/workflow/src/assignments";
 import { ChevronDown } from "lucide-react";
 import { useState } from "react";
 import type { Step } from "../../../packages/workflow/src/plan";
@@ -11,14 +10,17 @@ export function Assignees({
   change,
 }: {
   roles: Person[];
-  members: Member[];
+  members: Person[];
   node: Step;
   change: (patch: Partial<Step>) => void;
 }) {
   const [open, toggle] = useState(false);
   const selected = node.role ? [node.role, ...(node.extraRoles ?? [])] : [];
   const people = node.members ?? [];
-  const owner = assignmentLabels(roles, members);
+  const selection = [
+    ...selected.map((id) => roles.find((role) => role.id === id)?.name ?? "Former role"),
+    ...people.map((id) => members.find((member) => member.id === id)?.name ?? "Former member"),
+  ];
   function group(title: string, list: Person[], ids: string[], update: (next: string[]) => void) {
     if (!list.length && !ids.length) return null;
     return (
@@ -67,7 +69,7 @@ export function Assignees({
         aria-expanded={open}
         onClick={() => toggle(!open)}
       >
-        <span>{owner(node)}</span>
+        <span>{selection.join(", ") || "Unassigned"}</span>
         <ChevronDown />
       </button>
       {open && (
