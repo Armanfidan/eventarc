@@ -12,6 +12,7 @@ struct Account: Decodable {
 struct Directory: Decodable { let roles, members: [Entity] }
 struct Item: Decodable, Identifiable {
   let id, title: String
+  let group: String?
   let due, people, prerequisite, description: String?
   let done, blocked, overdue, mine, pending, canStart, canRelease, canComplete: Bool?
   let kind, mode, claimant, owner, role, priority, completedBy: String?
@@ -39,8 +40,17 @@ struct Show: Decodable, Identifiable {
   let lifecycle: Lifecycle?
 }
 struct Work: Decodable {
+  struct Event: Decodable {
+    let id, name, zone: String
+  }
+  struct Ping: Decodable, Identifiable {
+    let event: Event
+    let id, item, name: String
+    let note: String?
+  }
+  let pings: [Ping]
   struct Entry: Decodable {
-    let event: Entity
+    let event: Event
     let task: Item
   }
   let tasks: [Entry]

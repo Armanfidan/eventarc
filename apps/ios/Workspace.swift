@@ -83,24 +83,7 @@ struct Workspace: View {
         NavigationStack { Events() }
       }
       Tab("My Work", systemImage: "checklist") {
-        NavigationStack {
-          Remote("me/work") { (work: Work) in
-            List(work.tasks, id: \.task.id) { entry in
-              NavigationLink {
-                Remote("events/" + entry.event.id) { (event: Show) in Details(event: event) }
-              } label: {
-                VStack(alignment: .leading) {
-                  Text(entry.event.name).font(.caption).foregroundStyle(.tint)
-                  TaskRow(item: entry.task)
-                }
-              }
-            }.overlay {
-              if work.tasks.isEmpty {
-                ContentUnavailableView("All caught up", systemImage: "checkmark.circle")
-              }
-            }
-          }.navigationTitle("My Work")
-        }
+        NavigationStack { MyWork() }
       }
       Tab("Blueprints", systemImage: "square.3.layers.3d") {
         NavigationStack {
@@ -316,6 +299,12 @@ struct EventDestination: View {
   var body: some View { Remote("events/" + id) { (event: Show) in Details(event: event) } }
 }
 struct Details: View {
+  let focusID: String?
+  init(event: Show, focusID: String? = nil) {
+    self.event = event
+    self.focusID = focusID
+    _tab = State(initialValue: focusID == nil ? "Overview" : "Tasks")
+  }
   let event: Show
   @Environment(Store.self) var store
   @State private var tab = "Overview"
@@ -441,7 +430,15 @@ struct Details: View {
       Button("Full screen", systemImage: "arrow.up.left.and.arrow.down.right") { full = true }
       GraphView(event: event, life: life) { selected = $0 }.frame(height: 560).listRowInsets(
         EdgeInsets())
-    case "Tasks": rows(life.nodes)
+    case "Tasks":
+      if let focus = life.nodes.first(where: { $0.id == focusID }) {
+        Text("From My Work").font(.headline).foregroundStyle(.tint)
+        rows([focus])
+        Text("Other tasks").font(.headline)
+        rows(life.nodes.filter { $0.id != focus.id })
+      } else {
+        rows(life.nodes)
+      }
     case "Details":
       LabeledContent("Status", value: life.state.capitalized)
       LabeledContent("Start", value: display(life.start, life.timezone))
@@ -700,6 +697,7 @@ struct Schedule: View {
 }
 
 struct TaskPanel: View {
+  var showEvent: (() -> Void)? = nil
   let event: Show
   let life: Show.Lifecycle
   let item: Item
@@ -718,6 +716,9 @@ struct TaskPanel: View {
     NavigationStack {
       Form {
         Section {
+          if let showEvent {
+            Button("Show in " + event.name, systemImage: "arrow.up.right.square", action: showEvent)
+          }
           Text(item.title).font(.title2.bold())
           if let priority = item.priority { LabeledContent("Priority", value: priority) }
           if let description = item.description, !description.isEmpty { Text(description) }
@@ -865,5 +866,151 @@ struct TaskPanel: View {
 extension Binding where Value == [String: String] {
   func field(_ key: String) -> Binding<String> {
     Binding<String>(get: { wrappedValue[key] ?? "" }, set: { wrappedValue[key] = $0 })
+  }
+}
+
+struct MyWork: View {
+  struct Target: Identifiable, Hashable {
+    let event: String
+    let id: String
+  }
+  @Environment(Store.self) var store
+  @State private var query = ""
+  @State private var filter = "All"
+  @State private var opened: Target?
+  @State private var pending: Target?
+  @State private var destination: Target?
+  @State private var reading = false
+  @State private var error: String?
+  let groups = ["Overdue", "Due soon", "Actionable", "Blocked", "Awaiting approval"]
+
+  var body: some View {
+    Remote("me/work") { (work: Work) in
+      inbox(work)
+    }
+    .navigationTitle("My Work")
+    .searchable(text: $query, prompt: "Tasks, events and pings")
+    .toolbar {
+      Menu {
+        Picker("Status", selection: $filter) {
+          ForEach(["All"] + groups, id: \.self) { Text($0) }
+        }
+      } label: {
+        Label(
+          "Filter tasks",
+          systemImage: filter == "All"
+            ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+      }
+    }
+    .sheet(
+      item: $opened,
+      onDismiss: {
+        destination = pending
+        pending = nil
+      }
+    ) { target in
+      Remote("events/" + target.event) { (event: Show) in
+        if let life = event.lifecycle, let item = life.nodes.first(where: { $0.id == target.id }) {
+          TaskPanel(
+            showEvent: {
+              pending = target
+              opened = nil
+            }, event: event, life: life, item: item)
+        } else {
+          ContentUnavailableView("Task unavailable", systemImage: "checklist")
+        }
+      }.presentationDetents([.medium, .large]).presentationDragIndicator(.visible)
+    }
+    .navigationDestination(item: $destination) { target in
+      Remote("events/" + target.event) { (event: Show) in
+        Details(event: event, focusID: target.id)
+      }
+    }
+    .alert(
+      "Couldn’t mark ping read",
+      isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })
+    ) {
+      Button("OK") { error = nil }
+    } message: {
+      Text(error ?? "")
+    }
+  }
+
+  func inbox(_ work: Work) -> some View {
+    let tasks = work.tasks.filter {
+      (filter == "All" || $0.task.group == filter)
+        && (query.isEmpty || ($0.task.title + " " + $0.event.name).localizedStandardContains(query))
+    }
+    let pings = work.pings.filter {
+      query.isEmpty
+        || ($0.name + " " + $0.event.name + " " + ($0.note ?? "")).localizedStandardContains(query)
+    }
+    return List {
+      if filter != "All" {
+        Button("Clear filter · " + filter, systemImage: "xmark.circle") { filter = "All" }
+      }
+      if !pings.isEmpty {
+        Section("New pings") {
+          ForEach(pings) { ping in
+            VStack(alignment: .leading, spacing: 8) {
+              Button {
+                opened = Target(event: ping.event.id, id: ping.item)
+              } label: {
+                VStack(alignment: .leading) {
+                  Label(ping.name + " · " + ping.event.name, systemImage: "bell.fill").font(
+                    .headline)
+                  Text(ping.note ?? "Please check this task").foregroundStyle(.secondary)
+                }
+              }.buttonStyle(.plain)
+              Button("Mark read") { markRead(ping) }.buttonStyle(.borderless).disabled(reading)
+            }
+          }
+        }
+      }
+      ForEach(groups, id: \.self) { group in
+        let entries = tasks.filter { $0.task.group == group }
+        if !entries.isEmpty {
+          Section(group + " · " + String(entries.count)) {
+            ForEach(entries, id: \.task.id) { entry in
+              Button {
+                opened = Target(event: entry.event.id, id: entry.task.id)
+              } label: {
+                VStack(alignment: .leading) {
+                  Text(entry.event.name).font(.subheadline.weight(.medium)).foregroundStyle(.tint)
+                  TaskRow(
+                    item: entry.task, zone: TimeZone(identifier: entry.event.zone) ?? .current)
+                  if let person = entry.task.claimant {
+                    Text("Started by " + person).font(.caption)
+                  }
+                  if let checks = entry.task.subtasks, !checks.isEmpty {
+                    Label(
+                      "\(checks.filter(\.done).count) of \(checks.count) subtasks",
+                      systemImage: "checklist"
+                    ).font(.caption).foregroundStyle(.secondary)
+                  }
+                }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+              }.buttonStyle(.plain)
+            }
+          }
+        }
+      }
+      if tasks.isEmpty && pings.isEmpty {
+        ContentUnavailableView(
+          query.isEmpty && filter == "All" ? "You’re all caught up" : "No matches",
+          systemImage: "checkmark.circle"
+        )
+        .listRowBackground(Color.clear)
+      }
+    }
+  }
+
+  func markRead(_ ping: Work.Ping) {
+    reading = true
+    Task {
+      defer { reading = false }
+      do { _ = try await store.data("workflow/seen", body: ["id": ping.id]) } catch {
+        self.error = error.localizedDescription
+      }
+    }
   }
 }
