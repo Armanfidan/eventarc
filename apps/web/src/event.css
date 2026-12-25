@@ -649,3 +649,16 @@ body:has(.workPopup[open]) {
 .projectJump a:hover {
   text-decoration: underline;
 }
+
+.drawer .itemDeadline {
+  padding: 0 16px;
+  background: var(--brand-soft);
+  border-radius: 12px;
+  display: flow-root;
+}
+.itemDeadline small {
+  display: block;
+}
+.itemDeadline li {
+  margin: 6px 0;
+}

@@ -89,9 +89,34 @@ test("concurrent graph edits, schedule preview, reopening, approval and separate
         { event, action, item: item == null ? undefined : ids[item], ...params },
         status,
       );
+    const changeDeadline = async (index: number, date: string | null, status = 200) =>
+      act("reschedule", index, status, {
+        revision: (await read()).revision,
+        overrides: { [ids[index]]: date },
+      });
+    const due = "2030-03-25T14:00:00.000Z";
+    await pool.query("update memberships set permission='member' where org=$1 and actor=$2", [
+      org,
+      actor,
+    ]);
+    await changeDeadline(2, due, 403);
+    await pool.query("update memberships set permission='admin' where org=$1 and actor=$2", [
+      org,
+      actor,
+    ]);
+    for (const index of [0, 1, 2]) {
+      await changeDeadline(index, due);
+      const changed = await read();
+      expect(changed.start).toBe(life.start);
+      expect(changed.nodes[index]).toMatchObject({ due, override: due });
+      if (index === 2) expect(changed.nodes[3].due).toBe("2030-03-26T14:00:00.000Z");
+      await changeDeadline(index, null);
+      expect((await read()).nodes.map((n) => n.due)).toEqual(life.nodes.map((n) => n.due));
+    }
+    const revision = (await read()).revision;
     const both = await Promise.all([
-      act("dependencies", 5, 0, { revision: life.revision, needs: [6] }),
-      act("dependencies", 6, 0, { revision: life.revision, needs: [5] }),
+      act("dependencies", 5, 0, { revision, needs: [6] }),
+      act("dependencies", 6, 0, { revision, needs: [5] }),
     ]);
     expect(both.map((r) => r.statusCode).sort()).toEqual([200, 409]);
     const start = "2030-04-07T19:00:00Z";
@@ -106,6 +131,7 @@ test("concurrent graph edits, schedule preview, reopening, approval and separate
       preview.map((d) => Date.parse(d)),
     );
     await act("complete", 2);
+    await changeDeadline(2, due, 400);
     await act("complete", 3);
     expect((await read()).delivery).toBe(true);
     await act("reopen", 2);

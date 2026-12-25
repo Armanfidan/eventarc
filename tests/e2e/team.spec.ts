@@ -255,6 +255,7 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect(logo).toBeChecked();
     await trigger.click();
     await expect(popup).toBeVisible();
+    await expect(popup.getByRole("button", { name: "Reschedule task" })).toHaveCount(0);
     await expect(popup.getByLabel(/Ticket link/)).toBeVisible();
     await popup.getByLabel("New subtask").fill("Export print file");
     await popup.getByRole("button", { name: "Add subtask" }).click();
@@ -828,6 +829,30 @@ test("field defaults, task settings, signed offsets and drag order survive publi
       offset: -14,
       owner: "Alex Morgan",
     });
+    await page.getByRole("button", { name: "Timeline", exact: true }).click();
+    const item = page.locator("button.track").filter({ hasText: "Approve artwork" });
+    const dialog = page.getByRole("dialog");
+    await item.click();
+    await dialog.getByRole("button", { name: "Reschedule task" }).click();
+    const deadline = dialog.getByLabel(/New deadline/);
+    const original = await deadline.inputValue();
+    await deadline.fill("2032-01-12T13:15");
+    await dialog.getByText("Save deadline").click();
+    await expect(dialog).toHaveCount(0);
+    await page.reload();
+    await page.getByRole("button", { name: "Timeline", exact: true }).click();
+    await item.click();
+    await dialog.getByRole("button", { name: "Reschedule task" }).click();
+    await expect(deadline).toHaveValue("2032-01-12T13:15");
+    await dialog.getByLabel("Restore original deadline rule").check();
+    await expect(deadline).toHaveValue(original);
+    await dialog.getByText("Save deadline").click();
+    await expect(dialog).toHaveCount(0);
+    const restored = (await (await page.request.get("/api/v1/demo/events", { headers })).json())[0]
+      .lifecycle;
+    expect(restored.nodes[1].override).toBeNull();
+    expect(restored.nodes[1].due).toBe(life.nodes[1].due);
+    expect(restored.start).toBe(life.start);
   } finally {
     await page.request.delete("/api/v1/team", { headers });
   }

@@ -1,3 +1,4 @@
+import { Expandable } from "./Expandable";
 import { Fields, values } from "./Blueprints";
 import { Subtasks } from "./Subtasks";
 import { EventPrerequisites } from "./PrerequisiteTree";
@@ -143,6 +144,106 @@ function Timeline({ life, pick }: { life: Life; pick: (id: string) => void }) {
   );
 }
 type Run = (action: string, data?: Record<string, unknown>) => void;
+function ItemDeadline({
+  life,
+  item,
+  run,
+  busy,
+}: {
+  life: Life;
+  item: Work;
+  run: Run;
+  busy: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const current = input(item.due, life.zone);
+  const [value, setValue] = useState(current);
+  const [restore, setRestore] = useState(false);
+  const changed = restore || value !== current;
+  let dates: string[] = [];
+  let error = "";
+  let deadline: string | null = null;
+  if (changed) {
+    try {
+      deadline = restore ? null : local(value, life.zone);
+      dates = move(life.nodes, life.start, life.end, life.zone, { [item.id]: deadline });
+    } catch {
+      error = `Choose a valid, unambiguous date and time in ${life.zone}.`;
+    }
+  }
+  const affected = life.nodes.flatMap((n, i) =>
+    dates[i] && n.id !== item.id && Date.parse(dates[i]) !== Date.parse(n.due)
+      ? [
+          <li key={n.id}>
+            {n.title} · {fmt(dates[i], life.zone, true)}
+          </li>,
+        ]
+      : [],
+  );
+  return (
+    <>
+      <button
+        type="button"
+        className="outline"
+        data-dirty={changed}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <CalendarClock /> Reschedule {item.kind}
+      </button>
+      <Expandable
+        className="stepDetails"
+        open={open}
+        render={() => (
+          <form
+            className="itemDeadline"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (changed && !busy && !error)
+                run("reschedule", { item: item.id, overrides: { [item.id]: deadline } });
+            }}
+          >
+            <label>
+              New deadline · {life.zone}
+              <input
+                type="datetime-local"
+                required
+                disabled={restore}
+                value={
+                  restore && dates.length
+                    ? input(dates[life.nodes.indexOf(item)], life.zone)
+                    : value
+                }
+                onChange={(e) => setValue(e.target.value)}
+              />
+            </label>
+            {item.override && (
+              <label className="choice">
+                <input
+                  type="checkbox"
+                  checked={restore}
+                  onChange={(e) => setRestore(e.target.checked)}
+                />
+                Restore original deadline rule
+              </label>
+            )}
+            {error && <p role="alert">{error}</p>}
+            {affected.length > 0 && (
+              <>
+                <strong>Linked deadlines that will move</strong>
+                <ul>{affected}</ul>
+              </>
+            )}
+            <small>Only this event changes. Completed work stays in place.</small>
+            <button type="submit" className="primary" disabled={busy || !changed || !!error}>
+              Save deadline
+            </button>
+          </form>
+        )}
+      />
+    </>
+  );
+}
 function Reschedule({ life, run, busy }: { life: Life; run: Run; busy: boolean }) {
   const [start, setStart] = useState(input(life.start, life.zone));
   const [end, setEnd] = useState(life.end ? input(life.end, life.zone) : "");
@@ -735,6 +836,9 @@ export function EventPage({
                     : `${focus.offset} ${focus.unit} from ${typeof focus.anchor === "number" ? nodes[focus.anchor].title : `event ${focus.anchor}`}`}
                 {focus.duration ? ` · ${focus.duration} min estimated` : ""}
               </p>
+              {admin && !finished && !focus.completedAt && (
+                <ItemDeadline life={life} item={focus} run={run} busy={props.busy} />
+              )}
               {focus.kind === "task" && (
                 <Subtasks
                   key={focus.id}

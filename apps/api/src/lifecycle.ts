@@ -526,10 +526,12 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
       await track(`event.${state}`);
     } else if (action === "reschedule") {
       admin(req);
-      if (!cmd.start || cmd.revision === undefined) fail(400, "Start and revision required");
-      const start = cmd.start,
-        end = cmd.end ?? null,
-        overrides = cmd.overrides ?? {};
+      const overrides = cmd.overrides ?? {};
+      if (item && (!Object.hasOwn(overrides, item) || Object.keys(overrides).length !== 1))
+        fail(400, "Provide one deadline for the selected item");
+      const start = item ? life.start : cmd.start;
+      const end = item ? life.end : (cmd.end ?? null);
+      if (!start || cmd.revision === undefined) fail(400, "Start and revision required");
       const dates = checked(() => {
         if (!end && life.fields.some((f) => f.key === "end" && f.required))
           throw Error("An event end is required");
@@ -539,15 +541,17 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
           throw Error("Unknown or completed item");
         return move(nodes, start, end, life.zone, overrides);
       });
-      await c.query("update event_versions set starts=$3,ends=$4 where org=$1 and event=$2", [
-        ...args,
-        start,
-        end,
-      ]);
-      await c.query("update demo.events set day=$3 where organisation=$1 and id=$2", [
-        ...args,
-        dayOf(start, life.zone),
-      ]);
+      if (!item) {
+        await c.query("update event_versions set starts=$3,ends=$4 where org=$1 and event=$2", [
+          ...args,
+          start,
+          end,
+        ]);
+        await c.query("update demo.events set day=$3 where organisation=$1 and id=$2", [
+          ...args,
+          dayOf(start, life.zone),
+        ]);
+      }
       for (const [i, n] of nodes.entries())
         await c.query(
           "update work_items set due_at=$4,due=$5,override_at=$6 where org=$1 and event=$2 and id=$3",
@@ -559,7 +563,8 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
             Object.hasOwn(overrides, n.id) ? overrides[n.id] : n.override,
           ],
         );
-      await track("event.rescheduled");
+      if (item) await track(overrides[item] ? "deadline.rescheduled" : "deadline.restored", item);
+      else await track("event.rescheduled");
     } else {
       const n = nodes.find((n) => n.id === item);
       if (!n) return fail(404, "Unknown item");
