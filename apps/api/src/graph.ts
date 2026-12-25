@@ -30,6 +30,7 @@ const graphSchema = object({
       title: str,
       kind: str,
       owner: str,
+      assignees: { type: "array", items: object({ id: str, name: str }) },
       flags: strings,
       due: { ...str, nullable: true },
       gate: str,
@@ -109,7 +110,7 @@ export function graphs(app: FastifyInstance, db: Database) {
         nodes.map((node, i) => ({
           ...node,
           id: rows[i].id,
-          owner: owner(node),
+          ...owner(node),
           unstaffed: !node.members?.length && !node.role && !node.extraRoles?.length,
         })),
       );

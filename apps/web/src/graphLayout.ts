@@ -13,6 +13,7 @@ export const W = 212,
 export type Point = { x: number; y: number };
 export type Layout = {
   positions: Map<string, Point>;
+  copies?: Map<string, { id: string; position: Point; name: string }[]>;
   frames?: Map<string, { width: number; height: number }>;
   boundaries?: { title: string; y: number; width: number }[];
   bands: { owner: string; x: number; width: number; height: number }[];
@@ -165,15 +166,37 @@ function arrangeLanes(nodes: Vertex[], edges: Arc[], full: boolean, hierarchy: A
   const { groups, siblingLinks } = grouping(nodes, hierarchy);
   const positions = new Map<string, Point>();
   const frames: NonNullable<Layout["frames"]> = new Map();
-  const owners = [...new Set(nodes.filter((n) => !groups.has(n.id)).map((n) => n.owner))];
+  const copies: NonNullable<Layout["copies"]> = new Map();
+  const owners: string[] = [];
+  const columns = new Map<string, number>();
+  const lanes = new Map<string, number[]>();
+  for (const node of nodes) {
+    if (groups.has(node.id)) continue;
+    const assignees = node.assignees?.length
+      ? node.assignees
+      : [{ id: "unassigned", name: node.owner }];
+    const indexes = assignees.map(({ id, name }) => {
+      let column = columns.get(id);
+      if (column === undefined) {
+        column = owners.length;
+        columns.set(id, column);
+        owners.push(name);
+      }
+      return column;
+    });
+    lanes.set(
+      node.id,
+      indexes.sort((a, b) => a - b),
+    );
+  }
   const stride = W + 96;
   const width = owners.length * stride - 8;
   // A group reserves every column between its outermost descendants.
   function span(n: Vertex): { left: number; right: number } {
     const children = groups.get(n.id);
     if (!children) {
-      const lane = owners.indexOf(n.owner);
-      return { left: lane, right: lane };
+      const indexes = lanes.get(n.id) ?? [0];
+      return { left: indexes[0], right: indexes[indexes.length - 1] };
     }
     const spans = children.map(span);
     return {
@@ -201,10 +224,23 @@ function arrangeLanes(nodes: Vertex[], edges: Arc[], full: boolean, hierarchy: A
         ...links.filter((e) => e.target === n.id).map((e) => bottom.get(e.source) ?? top),
       );
       const children = groups.get(n.id);
-      const padding = children ? (n.kind === "milestone" ? 40 : 20) : 0;
+      const container = n.kind === "milestone" || n.kind === "checkpoint";
+      const padding = container ? (n.kind === "milestone" ? 40 : 20) : 0;
       positions.set(n.id, { x: left * stride + 44 - padding, y });
+      // Reserve the whole row span so no other task interrupts the shared-task link.
+      const indexes = lanes.get(n.id);
+      if (!container && indexes && indexes.length > 1) {
+        copies.set(
+          n.id,
+          indexes.map((column, i) => ({
+            id: i === 0 ? n.id : `${n.id}:lane:${column}`,
+            position: { x: column * stride + 44, y },
+            name: owners[column],
+          })),
+        );
+      }
       const height = children ? place(children, y + 86) - y + 20 : H;
-      if (children) frames.set(n.id, { width: (right - left) * stride + W + padding * 2, height });
+      if (container) frames.set(n.id, { width: (right - left) * stride + W + padding * 2, height });
       free.fill(y + height + 48, left, right + 1);
       bottom.set(n.id, y + height + 48);
     }
@@ -223,7 +259,7 @@ function arrangeLanes(nodes: Vertex[], edges: Arc[], full: boolean, hierarchy: A
     width: stride - 8,
     height: y + 28,
   }));
-  return { positions, frames, bands, boundaries };
+  return { positions, frames, bands, boundaries, copies };
 }
 
 async function arrangeGroups(nodes: Vertex[], edges: Arc[], hierarchy: Arc[]): Promise<Layout> {

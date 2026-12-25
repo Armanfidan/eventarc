@@ -93,7 +93,7 @@ function blueprintGraph(plan: Blueprint | null, steps: NodeSpec[], owner: Owner,
       ...n,
       id: String(i),
       due: dates?.[i],
-      owner: owner(n),
+      ...owner(n),
       unstaffed: !n.members?.length && !n.role && !n.extraRoles?.length,
     })),
   );
@@ -220,7 +220,7 @@ function BlueprintWorkflow({
               <dt>Completion</dt>
               <dd>
                 {n.mode === "approval"
-                  ? `Approval by ${owner({ role: n.approver ?? null })}`
+                  ? `Approval by ${owner({ role: n.approver ?? null }).owner}`
                   : n.mode === "automatic"
                     ? "Automatic"
                     : "Manual"}

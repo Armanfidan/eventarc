@@ -511,7 +511,7 @@ export function WorkflowCards({
             <span className="stepMeta">
               <span>
                 <UserRound />
-                {owner(n)}
+                {owner(n).owner}
               </span>
               <span>
                 <CalendarDays />

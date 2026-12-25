@@ -839,6 +839,10 @@ export interface paths {
                                 title: string;
                                 kind: string;
                                 owner: string;
+                                assignees: {
+                                    id: string;
+                                    name: string;
+                                }[];
                                 flags: string[];
                                 due: string | null;
                                 gate: string;
@@ -976,6 +980,10 @@ export interface paths {
                                 title: string;
                                 kind: string;
                                 owner: string;
+                                assignees: {
+                                    id: string;
+                                    name: string;
+                                }[];
                                 flags: string[];
                                 due: string | null;
                                 gate: string;

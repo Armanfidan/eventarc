@@ -11,7 +11,7 @@ import {
 } from "@xyflow/react";
 import { reducedMotion, useTabSlide } from "./motion";
 import "@xyflow/react/dist/style.css";
-import { ChevronRight, Layers, Maximize2, Minimize2, Map as MapIcon } from "lucide-react";
+import { ChevronRight, Layers, Link2, Maximize2, Minimize2, Map as MapIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Relation, trace, type Vertex } from "../../../packages/workflow/src/graph";
 import { prerequisiteOption } from "./prerequisiteOption";
@@ -35,6 +35,8 @@ const labels: Record<Exclude<Relation, "completion">, string> = {
 type CardData = {
   n: Vertex;
   count: number;
+  lane?: string;
+  bridge?: number;
   choose: () => void;
   editing: boolean;
   date: string;
@@ -43,20 +45,27 @@ function Card({ data }: { data: CardData }) {
   const { n, count, choose, editing, date } = data;
   return (
     <>
+      {!!data.bridge && (
+        <div className="sharedBridge" aria-hidden="true" style={{ width: data.bridge }}>
+          <Link2 />
+        </div>
+      )}
       <Handle position={Position.Top} type="target" isConnectable={editing && n.editable} />
       <button
         type="button"
         onClick={choose}
-        title={n.title}
+        title={data.lane ? `${n.title} · Shared by ${n.owner}` : n.title}
         className="flowNode"
         aria-label={n.title}
+        aria-description={data.lane ? `${data.lane} lane · Shared by ${n.owner}` : undefined}
       >
         <span>
-          {n.kind === "anchor" ? "Stage" : n.kind} {count > 0 && ` · ${count} inside`}
+          {n.kind === "anchor" ? "Stage" : n.kind}
+          {data.lane && ` · Shared ×${n.assignees.length}`} {count > 0 && ` · ${count} inside`}
         </span>
         <strong>{n.title}</strong>
         <small>
-          {n.kind === "anchor" || n.flags.includes(n.owner) ? "" : n.owner}
+          {n.kind === "anchor" || n.flags.includes(n.owner) ? "" : (data.lane ?? n.owner)}
           {date && (n.kind === "anchor" || n.flags.includes(n.owner) ? date : ` · ${date}`)}
         </small>
         <b>{n.flags.filter((flag) => flag !== "Stage").join(" · ")}</b>
@@ -201,7 +210,11 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       setFilter("");
       if (mode === 0) setMode(1);
     } else
-      api.current?.fitView({ nodes: [{ id }], duration: reducedMotion() ? 0 : 280, maxZoom: 1 });
+      api.current?.fitView({
+        nodes: layout?.copies?.get(id) ?? [{ id }],
+        duration: reducedMotion() ? 0 : 280,
+        maxZoom: 1,
+      });
   }
   async function change(from: string, to: string, remove = false) {
     if (!edit || busy) return;
@@ -223,6 +236,8 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       setBusy(false);
     }
   }
+  const copies = mode === 2 ? layout?.copies : undefined;
+  const originals = new Map<string, string>();
   const cards: Node[] = nodes.flatMap((n) => {
     const position = layout?.positions.get(n.id);
     if (!position) return [];
@@ -243,12 +258,15 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       date: format(n, zone),
       choose: () => choose(n.id),
     };
-    return [
-      {
-        id: n.id,
+    const instances = copies?.get(n.id) ?? [{ id: n.id, position, name: undefined }];
+    return instances.map(({ id, position, name }, index) => {
+      originals.set(id, n.id);
+      const next = instances[index + 1];
+      return {
+        id,
         type: "card",
         position,
-        data,
+        data: { ...data, lane: name, bridge: next ? next.position.x - position.x - W : 0 },
         width: frame?.width ?? W,
         height: frame?.height ?? H,
         zIndex: frame ? (n.kind === "milestone" ? -2 : -1) : 0,
@@ -258,8 +276,8 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
           n.kind === "anchor" ? "anchor" : "workCard",
           selected === n.id ? "chosen" : links.impact.includes(n.id) ? "affected" : "",
         ].join(" "),
-      },
-    ];
+      };
+    });
   });
   for (const [i, b] of (layout?.bands ?? []).entries())
     cards.unshift({
@@ -291,8 +309,29 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     const lit =
       (e.source === selected || links.impact.includes(e.source)) && links.impact.includes(e.target);
     const color = lit ? "#6342df" : colors[e.kind];
+    // Draw each dependency once, joining the nearest pair of cards.
+    let source = e.source,
+      target = e.target;
+    if (copies?.has(source) || copies?.has(target)) {
+      const endpoints = (id: string) =>
+        copies?.get(id) ?? [{ id, position: layout?.positions.get(id) }];
+      let distance = Infinity;
+      for (const a of endpoints(e.source)) {
+        for (const b of endpoints(e.target)) {
+          if (!a.position || !b.position) continue;
+          const gap = Math.abs(a.position.x - b.position.x);
+          if (gap < distance) {
+            distance = gap;
+            source = a.id;
+            target = b.id;
+          }
+        }
+      }
+    }
     return {
       ...e,
+      source,
+      target,
       id: `${e.source}-${e.target}`,
       type: "smoothstep",
       style: {
@@ -433,7 +472,9 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
                     frameGraph(instance, layout);
                   }}
                   onConnect={(c) => {
-                    if (editing) change(c.source, c.target);
+                    const from = originals.get(c.source),
+                      to = originals.get(c.target);
+                    if (editing && from && to && from !== to) change(from, to);
                   }}
                   onPaneClick={() => choose("")}
                 >

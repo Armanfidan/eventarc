@@ -969,6 +969,7 @@
                           "title",
                           "kind",
                           "owner",
+                          "assignees",
                           "flags",
                           "due",
                           "gate",
@@ -987,6 +988,25 @@
                           },
                           "owner": {
                             "type": "string"
+                          },
+                          "assignees": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "additionalProperties": false
+                            }
                           },
                           "flags": {
                             "type": "array",
@@ -1187,6 +1207,7 @@
                           "title",
                           "kind",
                           "owner",
+                          "assignees",
                           "flags",
                           "due",
                           "gate",
@@ -1205,6 +1226,25 @@
                           },
                           "owner": {
                             "type": "string"
+                          },
+                          "assignees": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "properties": {
+                                "id": {
+                                  "type": "string"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "additionalProperties": false
+                            }
                           },
                           "flags": {
                             "type": "array",

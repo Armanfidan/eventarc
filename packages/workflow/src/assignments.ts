@@ -1,8 +1,11 @@
 import type { Step } from "./plan";
 
-type Entry = { id: string; name: string };
+export type Entry = { id: string; name: string };
 export type Member = Entry & { roles: string[] };
-export type Owner = (assignment: Pick<Step, "role" | "extraRoles" | "members">) => string;
+export type Owner = (assignment: Pick<Step, "role" | "extraRoles" | "members">) => {
+  owner: string;
+  assignees: Entry[];
+};
 
 export function assignmentLabels(roles: Entry[], members: Member[]): Owner {
   const people = new Map(members.map((person) => [person.id, person]));
@@ -20,6 +23,9 @@ export function assignmentLabels(roles: Entry[], members: Member[]): Owner {
       names.set(label?.id ?? id, label?.name ?? "Role");
     }
     for (const id of members) names.set(id, people.get(id)?.name ?? "Former member");
-    return [...names.values()].join(", ") || "Unassigned";
+    return {
+      owner: [...names.values()].join(", ") || "Unassigned",
+      assignees: Array.from(names, ([id, name]) => ({ id, name })),
+    };
   };
 }

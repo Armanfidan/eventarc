@@ -1,3 +1,4 @@
+import type { Entry } from "./assignments";
 import { Temporal } from "@js-temporal/polyfill";
 export const types = [
   "text",
@@ -275,6 +276,7 @@ export function checkFields(fields: Field[], values?: Record<string, unknown>) {
 }
 
 export type Work = NodeSpec & {
+  assignees?: Entry[];
   proposedFields?: Record<string, unknown>;
   legacyOwner?: string;
   direct: string | null;

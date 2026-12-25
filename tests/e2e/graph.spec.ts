@@ -21,11 +21,13 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
   try {
     for (const name of ["Design", "Production"])
       await api("team/roles", { name, parent: null, id: null });
-    const { roles } = await api("team");
+    const { roles, members } = await api("team");
     const steps = Array.from({ length: 150 }, (_, i) => ({
       kind: i === 3 ? "checkpoint" : i % 10 ? "task" : "milestone",
       title: `Work ${i}`,
       role: roles[i % 2].id,
+      ...(i === 11 ? { members: [members[0].id] } : {}),
+      ...(i === 1 ? { extraRoles: [roles[0].id], members: [members[0].id] } : {}),
       parent: i === 4 || i === 5 ? 3 : i % 10 ? i - (i % 10) : null,
       gate: i >= 140 ? "closure" : "delivery",
       offset: i - 160,
@@ -118,7 +120,19 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
     await page.getByRole("button", { name: "Role lanes" }).click();
     expect(goal.owner).toContain("Production");
     expect(goal.owner).toContain("Design");
-    await expect(page.locator(".lane")).toHaveCount(2, { timeout: 12000 });
+    await expect(page.locator(".lane")).toHaveCount(3, { timeout: 12000 });
+    const shared = page.getByRole("button", { name: "Work 1", exact: true });
+    await expect(shared).toHaveCount(3);
+    await expect(page.locator(".sharedBridge")).toHaveCount(3);
+    const positions = await shared.evaluateAll((cards) =>
+      cards.map((card) => {
+        const rect = card.getBoundingClientRect();
+        return { x: rect.left, y: rect.top };
+      }),
+    );
+    expect(new Set(positions.map((p) => p.x)).size).toBe(3);
+    expect(new Set(positions.map((p) => p.y)).size).toBe(1);
+    await expect(shared.locator("small")).toHaveText([/^Production/, /^Design/, /^Alex Morgan/]);
     await expect(page.locator(".flowGroup.milestone")).toHaveCount(15);
     await expect(page.locator(".flowGroup.checkpoint")).toHaveCount(1);
     const bounds = async (i: number) =>
@@ -162,19 +176,21 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
         bottom: el.getBoundingClientRect().bottom,
       })),
     );
-    expect(work).toHaveLength(150);
+    expect(work).toHaveLength(153);
     for (const card of work) {
       const phase = card.number >= 140 ? 1 : 0;
       expect(card.top).toBeGreaterThan(boundaries[phase].bottom);
       expect(card.bottom).toBeLessThan(boundaries[phase + 1].top);
     }
     await checkLifecycleLinks();
-    await page.getByRole("button", { name: "Work 1", exact: true }).press("Enter");
+    await shared.last().press("Enter");
+    await expect(page.locator(".chosen .flowNode")).toHaveCount(3);
+    await expect(page.locator(".inspectHead h3")).toHaveText("Work 1");
     await expect(page.locator(".related")).toContainText(["Downstream impact"]);
     await page.screenshot({ path: info.outputPath("lanes.png") });
     await page.getByLabel("Lifecycle range").selectOption("pre");
     await expect(page.locator(".stageBoundary")).toHaveText(["Start", "Event Complete"]);
-    await expect(page.locator(".flowNode")).toHaveCount(140);
+    await expect(page.locator(".flowNode")).toHaveCount(143);
     await page.getByLabel("Lifecycle range").selectOption("full");
     await page.setViewportSize({ width: 390, height: 840 });
     await expect(page.getByRole("button", { name: "List", exact: true })).toHaveCount(0);
@@ -183,7 +199,9 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
     await expect(page.getByRole("button", { name: "Work 0", exact: true })).toBeAttached();
     await page.getByLabel("Search workflow").fill("Work 11");
     await checkLifecycleLinks();
-    await page.getByRole("button", { name: "Work 11", exact: true }).press("Enter");
+    const pair = page.getByRole("button", { name: "Work 11", exact: true });
+    await expect(pair).toHaveCount(2);
+    await pair.last().press("Enter");
     await expect(
       page.getByLabel("New prerequisite").locator(`option[value="${second.id}"]`),
     ).toHaveCount(0);

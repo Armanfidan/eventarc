@@ -1,3 +1,4 @@
+import type { Entry } from "./assignments";
 import { visibleNeeds } from "./editor";
 import type { NodeSpec, Work } from "./plan";
 
@@ -7,6 +8,7 @@ export type Vertex = {
   title: string;
   kind: string;
   owner: string;
+  assignees: Entry[];
   flags: string[];
   due: string | null;
   gate: string;
@@ -78,6 +80,7 @@ export function project(
       title: n.title || "Untitled",
       kind: n.kind,
       owner: n.owner,
+      assignees: n.assignees ?? [],
       flags,
       due: n.due ?? n.fixed ?? null,
       gate: n.gate,
@@ -95,6 +98,7 @@ export function project(
       title,
       kind: "anchor",
       owner: "Event",
+      assignees: [],
       gate: key === closure ? "closure" : "delivery",
       flags: [
         state === "template"

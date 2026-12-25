@@ -259,7 +259,7 @@ export async function read(c: PoolClient, org: string, actor: string, id?: strin
     result.get(event)?.nodes.push({
       ...spec,
       ...item,
-      owner: owner(item),
+      ...owner(item),
       due: due_at.toISOString(),
       override: override_at?.toISOString() ?? null,
       completedAt: completed_at?.toISOString() ?? null,

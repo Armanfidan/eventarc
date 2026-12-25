@@ -403,3 +403,30 @@
 .graphCanvas .flowGroup .react-flow__handle {
   pointer-events: auto;
 }
+
+.graphCanvas .sharedBridge {
+  pointer-events: none;
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  height: 12px;
+  color: #5955c5;
+  background: #dad9fc;
+  border-block: 1px solid #b1aff0;
+}
+.graphCanvas .sharedBridge svg {
+  position: absolute;
+  width: 30px;
+  height: 24px;
+  padding: 3px 5px;
+  border: 1px solid #b1aff0;
+  border-radius: 12px;
+  background: white;
+}
+.graphCanvas .chosen .sharedBridge {
+  background: #7465f5;
+  border-color: #7465f5;
+}
