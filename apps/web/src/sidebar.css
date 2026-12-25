@@ -69,8 +69,8 @@ body {
 }
 .sidebar nav a.active,
 .sidebar .bell.active {
-  background: light-dark(#eeecff, #333053);
-  color: var(--blue);
+  background: var(--brand-soft);
+  color: var(--brand);
   font-weight: 630;
 }
 .sidebar .count,
@@ -178,7 +178,7 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: var(--blue);
+  color: var(--brand);
 }
 .photoInput {
   font-size: 13px;
@@ -275,7 +275,7 @@ body {
     padding: 0;
   }
   .workspaceSelect:focus-within {
-    outline: 2px solid var(--blue);
+    outline: 2px solid var(--brand);
   }
   .sidebar .bell b {
     position: absolute;

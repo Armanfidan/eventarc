@@ -841,10 +841,18 @@ test("sidebar profile and private picture persist across sign-in", async ({
   const appearance = page.getByRole("radiogroup", { name: "Appearance" });
   await expect(appearance.getByRole("radio", { name: "Automatic" })).toBeChecked();
   await page.emulateMedia({ colorScheme: "light" });
+  const accents = page.getByRole("radiogroup", { name: "Accent" });
+  await expect(accents.getByRole("radio", { name: "Blue" })).toBeChecked();
+  await expect(root).toHaveCSS("accent-color", "rgb(25, 62, 115)");
   await appearance.getByText("Dark", { exact: true }).click();
+  await expect(root).toHaveCSS("accent-color", "rgb(144, 202, 255)");
+  await accents.getByText("Rose", { exact: true }).click();
+  await expect(root).toHaveCSS("accent-color", "rgb(255, 153, 187)");
   await expect(root).toHaveCSS("color-scheme", "dark");
   await page.reload();
   await expect(appearance.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(accents.getByRole("radio", { name: "Rose" })).toBeChecked();
+  await accents.getByText("Blue", { exact: true }).click();
   await expect(root).toHaveCSS("background-color", "rgb(17, 20, 30)");
   await page.screenshot({ path: info.outputPath("dark-settings.png") });
   await page.emulateMedia({ colorScheme: "dark" });

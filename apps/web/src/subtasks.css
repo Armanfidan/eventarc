@@ -39,7 +39,7 @@
   height: 17px;
   flex: none;
   margin: 0;
-  accent-color: var(--blue);
+  accent-color: var(--brand);
 }
 .subtasks input:checked + span {
   text-decoration: line-through;
@@ -59,7 +59,7 @@
   padding: 6px;
   font-size: 13px;
   font-weight: 600;
-  color: var(--blue);
+  color: var(--brand);
   border-radius: 6px;
 }
 .drawer .subtasks button:not(.close) {
@@ -73,7 +73,7 @@
   min-height: 28px;
 }
 .subtasks button:hover:not(:disabled) {
-  background: light-dark(#eeecff, #333053);
+  background: var(--brand-soft);
 }
 .subtasks > button {
   margin-top: 6px;

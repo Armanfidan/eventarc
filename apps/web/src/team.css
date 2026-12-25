@@ -11,7 +11,7 @@
   width: min(430px, 92%);
 }
 .welcome .brand {
-  color: var(--blue);
+  color: var(--brand);
   margin-bottom: 34px;
 }
 .welcome p,
@@ -43,7 +43,7 @@
   margin-top: 14px;
 }
 .team li ul {
-  border-left: 2px solid light-dark(#dad6ff, #595781);
+  border-left: 2px solid var(--brand-line);
   padding-left: 14px;
 }
 .team .roleHeading,
@@ -68,7 +68,7 @@
   color: light-dark(#9a570c, #ffc47e);
 }
 .columns button {
-  color: var(--blue);
+  color: var(--brand);
   font-weight: 550;
   margin-left: auto;
 }
@@ -84,7 +84,7 @@
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--blue);
+  accent-color: var(--brand);
 }
 .danger {
   color: light-dark(#ae3744, #ff8d9f);
@@ -132,7 +132,7 @@
 }
 .roleToggle svg {
   flex-shrink: 0;
-  color: var(--blue);
+  color: var(--brand);
 }
 .team .descriptionToggle {
   margin: 8px 0 0;

@@ -22,7 +22,7 @@
 }
 .editorSection .outline {
   padding: 8px 12px;
-  color: var(--blue);
+  color: var(--brand);
 }
 .plans .editor form > section {
   padding: 6px 16px 14px;
@@ -41,8 +41,8 @@
   border-radius: 14px;
   position: relative;
   overflow-wrap: anywhere;
-  --accent: light-dark(#5446d9, #afa5ff);
-  --tint: light-dark(#eae7ff, #333053);
+  --accent: var(--brand);
+  --tint: var(--brand-soft);
   background: light-dark(#f7f8fd, #202535);
 }
 .stepCard + .stepCard:before {
@@ -151,7 +151,7 @@
 }
 .stepActions button {
   font-size: 13px;
-  color: var(--blue);
+  color: var(--brand);
   font-weight: 550;
   gap: 5px;
 }
@@ -208,9 +208,9 @@
 }
 .chosen {
   border-radius: 6px;
-  background: light-dark(#efedff, #333053);
+  background: var(--brand-soft);
   padding: 4px 8px;
-  color: light-dark(#4338bc, #afa5ff);
+  color: var(--brand);
   font-weight: 550;
 }
 .prereqMenu {
@@ -251,11 +251,11 @@
 .prereqOptions input {
   flex: none;
   margin: 0;
-  accent-color: var(--blue);
+  accent-color: var(--brand);
 }
 .prereqOptions label:hover,
 .prereqOptions label:has(:checked) {
-  background: light-dark(#f4f3ff, #24253f);
+  background: var(--brand-soft);
 }
 .prereqOptions label:has(:disabled) {
   color: var(--muted);
@@ -271,7 +271,7 @@
 .menuActions {
   padding: 11px 14px;
   justify-content: space-between;
-  color: var(--blue);
+  color: var(--brand);
   border-top: 1px solid var(--line);
 }
 .menuActions button:disabled {
@@ -347,7 +347,7 @@
 }
 .restoreField {
   font-size: 13px;
-  color: var(--blue);
+  color: var(--brand);
   margin: 10px 12px 0 0;
 }
 .stepDescription {
@@ -369,8 +369,8 @@
 }
 .stepGrip:hover,
 .stepGrip:focus-visible {
-  color: var(--blue);
-  background: light-dark(#eae7ff, #333053);
+  color: var(--brand);
+  background: var(--brand-soft);
 }
 .stepGrip svg {
   pointer-events: none;
@@ -380,7 +380,7 @@
   padding-left: 30px;
 }
 .dropTarget {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 .assignees {
@@ -504,11 +504,13 @@ fieldset.assignees {
   overflow-anchor: none;
 }
 .workflowStage.stageTarget {
-  background: #5145c9;
-  outline: 2px dashed #aaa1ff;
+  background: var(--brand);
+  color: var(--on-brand);
+  outline: 2px dashed var(--brand-line);
   outline-offset: 3px;
 }
 .workflowStage.stageTarget.dropTarget {
+  color: white;
   background: #176456;
 }
 .workflowStage small {
@@ -550,7 +552,7 @@ fieldset.assignees {
   z-index: 5;
   box-shadow:
     0 12px 28px #20205230,
-    0 0 0 2px var(--blue);
+    0 0 0 2px var(--brand);
   opacity: 0.94;
 }
 .stepCard[data-lifted]::before {

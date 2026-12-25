@@ -14,9 +14,9 @@
   font:
     600 10px Inter,
     sans-serif;
-  background: var(--action);
+  background: var(--brand);
   border-radius: 12px;
-  color: white;
+  color: var(--on-brand);
 }
 .noticeToast {
   position: fixed;
@@ -36,7 +36,7 @@
 .noticeToast > svg,
 .noticeRow[data-unread="true"] svg,
 .noticeRow[data-unread="true"] small {
-  color: var(--blue);
+  color: var(--brand);
 }
 .noticeToast button:first-of-type,
 .noticeRow button:first-child {
@@ -84,7 +84,7 @@
   font-size: 14px;
 }
 .noticePanel input {
-  accent-color: var(--blue);
+  accent-color: var(--brand);
   width: 17px;
   height: 17px;
 }
@@ -147,7 +147,7 @@ dialog.automation[open] {
 }
 .schedulePreview strong {
   display: block;
-  color: var(--blue);
+  color: var(--brand);
 }
 .schedulePreview > div + div {
   border-top: 1px solid var(--line);

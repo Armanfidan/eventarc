@@ -1,4 +1,4 @@
-import { Monitor, Moon, Sun } from "lucide-react";
+import { Check, Monitor, Moon, Sun } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -10,6 +10,16 @@ import {
 import "./appearance.css";
 
 const key = "eventarc.appearance";
+const accentKey = "eventarc.accent";
+const accents = [
+  { name: "Blue", light: "#193e73", dark: "#90caff" },
+  { name: "Violet", light: "#5145cf", dark: "#b5a8ff" },
+  { name: "Rose", light: "#af315f", dark: "#ff99bb" },
+  { name: "Amber", light: "#984b05", dark: "#ffbf70" },
+  { name: "Green", light: "#247047", dark: "#84dba5" },
+  { name: "Teal", light: "#056d75", dark: "#6edbdc" },
+];
+type Accent = (typeof accents)[number];
 const options = [
   ["light", "Light", Sun],
   ["dark", "Dark", Moon],
@@ -21,36 +31,52 @@ function subscribe(update: () => void) {
   system.addEventListener("change", update);
   return () => system.removeEventListener("change", update);
 }
-function readPreference(): Preference {
+function read(key: string) {
   try {
-    const saved = localStorage.getItem(key);
-    if (saved === "light" || saved === "dark") return saved;
+    return localStorage.getItem(key);
   } catch {
-    // Storage can be disabled in private browsing.
+    return null;
   }
+}
+function readPreference(): Preference {
+  const saved = read(key);
+  if (saved === "light" || saved === "dark") return saved;
+
   return "automatic";
 }
 const Appearance = createContext<{
   mode: "light" | "dark";
+  accent: Accent;
+  setAccent: (value: Accent) => void;
   preference: Preference;
   choose: (value: Preference) => void;
 } | null>(null);
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const [preference, choose] = useState(readPreference);
+  const [accent, setAccent] = useState(() => {
+    const saved = read(accentKey);
+    return accents.find((a) => a.name === saved) ?? accents[0];
+  });
   const dark = useSyncExternalStore(subscribe, () => system.matches);
   const mode = preference === "automatic" ? (dark ? "dark" : "light") : preference;
   useLayoutEffect(() => {
     document.documentElement.style.colorScheme = mode;
-  }, [mode]);
+    document.documentElement.style.setProperty("--brand", accent[mode]);
+  }, [mode, accent]);
   useLayoutEffect(() => {
     try {
       localStorage.setItem(key, preference);
+      localStorage.setItem(accentKey, accent.name);
     } catch {
       // Keep the selection for this session.
     }
-  }, [preference]);
-  return <Appearance.Provider value={{ mode, preference, choose }}>{children}</Appearance.Provider>;
+  }, [preference, accent]);
+  return (
+    <Appearance.Provider value={{ mode, preference, choose, accent, setAccent }}>
+      {children}
+    </Appearance.Provider>
+  );
 }
 
 export function useAppearance() {
@@ -60,7 +86,7 @@ export function useAppearance() {
 }
 
 export function Settings() {
-  const { preference, choose } = useAppearance();
+  const { preference, choose, mode, accent, setAccent } = useAppearance();
   return (
     <section>
       <h1>Settings</h1>
@@ -79,6 +105,24 @@ export function Settings() {
               />
               <Icon aria-hidden="true" />
               {label}
+            </label>
+          ))}
+        </div>
+        <h3 id="accent-title">Accent</h3>
+        <div className="swatches" role="radiogroup" aria-labelledby="accent-title">
+          {accents.map((option) => (
+            <label key={option.name}>
+              <input
+                type="radio"
+                name="accent"
+                value={option.name}
+                checked={accent === option}
+                onChange={() => setAccent(option)}
+              />
+              <span style={{ backgroundColor: option[mode] }}>
+                {accent === option && <Check aria-hidden="true" />}
+              </span>
+              {option.name}
             </label>
           ))}
         </div>

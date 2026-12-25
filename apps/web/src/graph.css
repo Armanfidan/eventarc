@@ -48,7 +48,7 @@
   color: light-dark(#535b71, #c6cbdf);
 }
 .graphModes [aria-pressed="true"] {
-  color: var(--blue);
+  color: var(--brand);
   background: var(--surface);
   box-shadow: 0 2px 5px #20255412;
 }
@@ -93,7 +93,7 @@
 }
 .graphCanvas .react-flow {
   --xy-background-color: transparent;
-  --xy-controls-button-background-color-hover: light-dark(#eeecff, #333053);
+  --xy-controls-button-background-color-hover: var(--brand-soft);
   --xy-controls-button-background-color: var(--surface);
   --xy-controls-button-color: light-dark(#303752, #eef0fa);
   --xy-controls-button-border-color: light-dark(#e4e5ef, #394057);
@@ -114,7 +114,7 @@
   justify-content: center;
 }
 .graphCanvas .react-flow__node {
-  --tone: light-dark(#5855ca, #afa5ff);
+  --tone: var(--brand);
 }
 .graphCanvas .done {
   --tone: light-dark(#138063, #66debf);
@@ -172,10 +172,10 @@
 }
 .graphCanvas .flowNode:hover,
 .chosen .flowNode {
-  outline: 3px solid #7465f5;
+  outline: 3px solid var(--brand);
 }
 .affected .flowNode {
-  box-shadow: 0 0 0 3px #bfb7ff;
+  box-shadow: 0 0 0 3px var(--brand-line);
 }
 /* Keep the handle geometry for arrow endpoints in read-only views. */
 .graphCanvas .react-flow__handle:not(.connectable) {
@@ -184,7 +184,7 @@
 .graphCanvas .react-flow__handle {
   width: 11px;
   height: 11px;
-  background: #7974c9;
+  background: var(--brand);
   border: 2px solid var(--surface);
 }
 .graphCanvas .lane {
@@ -236,7 +236,7 @@
   gap: 12px;
 }
 .graphHint span:first-child {
-  color: light-dark(#5754ce, #afa5ff);
+  color: var(--brand);
 }
 .inspect {
   background: light-dark(#f7f8fc, #202535);
@@ -255,8 +255,8 @@
 }
 .inspectHead button.inspectOpen,
 .graphEdit button:last-child {
-  background: var(--action);
-  color: white;
+  background: var(--brand);
+  color: var(--on-brand);
 }
 .related,
 .graphEdit {
@@ -271,7 +271,7 @@
   border: 1px solid light-dark(#dfe1f1, #394057);
   border-radius: 8px;
   padding: 6px 10px;
-  color: light-dark(#4e48be, #afa5ff);
+  color: var(--brand);
 }
 .graphEdit button:disabled {
   opacity: 0.5;
@@ -291,8 +291,8 @@
   color: light-dark(#535b71, #c6cbdf);
 }
 .graphUI .graphExpand:hover {
-  color: var(--blue);
-  background: light-dark(#f2f3ff, #24253f);
+  color: var(--brand);
+  background: var(--brand-soft);
 }
 .graphUI:popover-open {
   position: fixed;
@@ -370,8 +370,8 @@
 }
 .graphCanvas .react-flow__node.flowGroup {
   border-radius: 18px;
-  background: light-dark(#e3e4fc80, #403d7880);
-  border: 1.5px solid light-dark(#aaa7e9, #595781);
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+  border: 1.5px solid var(--brand-line);
   pointer-events: none;
 }
 .graphCanvas .flowGroup.checkpoint {
@@ -420,20 +420,20 @@
   display: grid;
   place-items: center;
   height: 12px;
-  color: light-dark(#5955c5, #afa5ff);
-  background: light-dark(#dad9fc, #333053);
-  border-block: 1px solid light-dark(#b1aff0, #595781);
+  color: var(--brand);
+  background: var(--brand-soft);
+  border-block: 1px solid var(--brand-line);
 }
 .graphCanvas .sharedBridge svg {
   position: absolute;
   width: 30px;
   height: 24px;
   padding: 3px 5px;
-  border: 1px solid light-dark(#b1aff0, #595781);
+  border: 1px solid var(--brand-line);
   border-radius: 12px;
   background: var(--surface);
 }
 .graphCanvas .chosen .sharedBridge {
-  background: #7465f5;
-  border-color: #7465f5;
+  background: var(--brand);
+  border-color: var(--brand);
 }

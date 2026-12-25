@@ -1,4 +1,5 @@
 .appearance {
+  container-type: inline-size;
   max-width: 560px;
   margin-top: 26px;
   padding: clamp(16px, 3vw, 28px);
@@ -11,7 +12,7 @@
   color: var(--muted);
   line-height: 1.5;
 }
-.appearance [role="radiogroup"] {
+.appearance [aria-labelledby="appearance-title"] {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   padding: 4px;
@@ -38,13 +39,13 @@
   height: 1px;
 }
 .appearance label:has(:focus-visible) {
-  outline: 2px solid var(--blue);
+  outline: 2px solid var(--brand);
 }
 .appearance label:hover {
-  color: var(--blue);
+  color: var(--brand);
 }
 .appearance label:has(:checked) {
-  color: var(--blue);
+  color: var(--brand);
   background: var(--surface);
   box-shadow: 0 1px 5px #10132924;
 }
@@ -52,5 +53,35 @@
   .appearance label {
     flex-direction: column;
     font-size: 12px;
+  }
+}
+.appearance h3 {
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+}
+.swatches label {
+  flex-direction: column;
+  font-size: 12px;
+}
+.swatches label:has(:checked) {
+  background: var(--brand-soft);
+  box-shadow: inset 0 0 0 1px var(--brand-line);
+}
+.swatches span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  color: var(--on-brand);
+}
+@container (max-width: 420px) {
+  .swatches {
+    grid-template-columns: repeat(3, 1fr);
   }
 }

@@ -19,7 +19,7 @@
 }
 .plans .heading small {
   white-space: nowrap;
-  color: var(--blue);
+  color: var(--brand);
   text-transform: capitalize;
 }
 .task small {
@@ -150,7 +150,7 @@ dialog.drawer {
 .planGrid article > footer {
   justify-content: flex-start;
   flex-wrap: wrap;
-  color: var(--blue);
+  color: var(--brand);
   font-size: 13px;
   font-weight: 550;
 }
@@ -168,7 +168,7 @@ dialog.drawer {
   color: light-dark(#ad3045, #ff8d9f);
 }
 .planGrid article > .heading small {
-  background: light-dark(#f0eeff, #333053);
+  background: var(--brand-soft);
   padding: 5px 9px;
   border-radius: 8px;
   font-weight: 600;
@@ -210,7 +210,7 @@ dialog.drawer {
 .planFacts button {
   display: block;
   text-align: left;
-  color: var(--blue);
+  color: var(--brand);
   overflow-wrap: anywhere;
   max-width: 100%;
 }
@@ -226,7 +226,7 @@ dialog.drawer {
   margin: 0 14px;
 }
 .stepFacts:focus-visible {
-  outline: 2px solid #958cee;
+  outline: 2px solid var(--brand);
   outline-offset: 3px;
   border-radius: 6px;
 }

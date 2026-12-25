@@ -104,7 +104,7 @@
   margin-bottom: 14px;
 }
 .event .heading button:not(.primary) {
-  color: var(--blue);
+  color: var(--brand);
   font-weight: 550;
   font-size: 13px;
 }
@@ -200,8 +200,9 @@
   flex: none;
 }
 .event .tick:not(:disabled):hover {
-  background: var(--action);
-  border-color: var(--blue);
+  color: var(--on-brand);
+  background: var(--brand);
+  border-color: var(--brand);
 }
 .event .tick svg {
   width: 13px;
@@ -217,8 +218,8 @@
   align-items: center;
   width: fit-content;
   border-radius: 20px;
-  color: light-dark(#5143c9, #afa5ff);
-  background: light-dark(#efedff, #333053);
+  color: var(--brand);
+  background: var(--brand-soft);
   padding: 5px 10px;
   font-size: 11px;
   font-weight: 600;
@@ -310,14 +311,14 @@
   position: absolute;
   height: 100%;
   width: 2px;
-  background: var(--action);
+  background: var(--brand);
   top: 0;
 }
 .scale em {
   width: auto;
   height: auto;
   transform: translate(-50%, -50%);
-  color: white;
+  color: var(--on-brand);
   border-radius: 6px;
   padding: 4px 7px;
   font-style: normal;
@@ -330,7 +331,7 @@
 .track div b {
   position: absolute;
   top: 50%;
-  background: #7567eb;
+  background: var(--brand);
   transform: translateY(-50%);
   height: 12px;
   min-width: 4px;
@@ -518,7 +519,7 @@ form input[type="checkbox"] {
 .personalRow .waitingLink,
 .drawer .waitingLink,
 .entry a {
-  color: light-dark(#5046e5, #afa5ff);
+  color: var(--brand);
 }
 .personalRow small,
 .entry small {
@@ -607,7 +608,7 @@ form input[type="checkbox"] {
   position: relative;
 }
 .taskRow:hover .openWork {
-  color: light-dark(#5046e5, #afa5ff);
+  color: var(--brand);
 }
 .event.workOverlay {
   margin: 0;
@@ -638,7 +639,7 @@ body:has(.workPopup[open]) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: light-dark(#5046e5, #afa5ff);
+  color: var(--brand);
   text-decoration: none;
   font-weight: 600;
 }

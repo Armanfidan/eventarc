@@ -21,14 +21,12 @@ import { arrange, H, type Layout, visible, W } from "./graphLayout";
 import { useGraphExpansion } from "./useGraphExpansion";
 import "./graph.css";
 
-const lightColors: Record<Exclude<Relation, "completion">, string> = {
-  requires: "#5754ce",
+const lightColors: Record<Exclude<Relation, "completion" | "requires">, string> = {
   stage: "#97a1b5",
   deadline: "#bd650c",
   contains: "#128474",
 };
 const darkColors: typeof lightColors = {
-  requires: "#a69cff",
   stage: "#98a6c2",
   deadline: "#ffc074",
   contains: "#59dbc2",
@@ -99,8 +97,8 @@ const format = (n: Vertex, zone?: string) =>
       })
     : "";
 export default function Flow({ graph, pick, edit, zone, template }: GraphProps) {
-  const { mode: theme } = useAppearance();
-  const colors = theme === "dark" ? darkColors : lightColors;
+  const { mode: theme, accent } = useAppearance();
+  const colors = { ...(theme === "dark" ? darkColors : lightColors), requires: accent[theme] };
   const [mode, setMode] = useState(0),
     [selected, select] = useState(""),
     [full, setFull] = useState(true);
@@ -317,7 +315,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
   const lines: Edge[] = edges.map((e) => {
     const lit =
       (e.source === selected || links.impact.includes(e.source)) && links.impact.includes(e.target);
-    const color = lit ? (theme === "dark" ? "#c9baff" : "#6342df") : colors[e.kind];
+    const color = lit ? accent[theme] : colors[e.kind];
     // Draw each dependency once, joining the nearest pair of cards.
     let source = e.source,
       target = e.target;

@@ -1,10 +1,12 @@
 :root {
   --surface: light-dark(white, #1b1f2d);
-  --action: light-dark(#5145e5, #6355de);
+  --on-brand: light-dark(white, #101827);
+  --brand-soft: color-mix(in srgb, var(--brand) 12%, var(--surface));
+  --brand-line: color-mix(in srgb, var(--brand) 40%, var(--surface));
+  accent-color: var(--brand);
   font-family: "Inter Variable", sans-serif;
   color: light-dark(#191b24, #eef0fa);
   background: light-dark(#f8f9fb, #11141e);
-  --blue: light-dark(#5145e5, #afa5ff);
   --muted: light-dark(#656a79, #adb5cb);
   --line: light-dark(#e2e4ec, #394057);
   font-size: 14px;
@@ -32,13 +34,13 @@ button:disabled {
 }
 button:hover:not(:disabled),
 a:hover {
-  color: var(--blue);
+  color: var(--brand);
 }
 button:focus-visible,
 a:focus-visible,
 select:focus-visible,
 input:focus-visible {
-  outline: 3px solid #928bf7;
+  outline: 3px solid var(--brand);
   outline-offset: 3px;
 }
 svg {
@@ -110,7 +112,7 @@ nav a,
   gap: 8px;
 }
 .brand svg {
-  color: var(--blue);
+  color: var(--brand);
 }
 .brand > span::after {
   content: "";
@@ -119,7 +121,7 @@ nav a,
   height: 0.22em;
   margin-left: 0.08em;
   border-radius: 50%;
-  background: var(--action);
+  background: var(--brand);
 }
 .org {
   margin-left: 24px;
@@ -155,7 +157,7 @@ nav a {
   position: relative;
 }
 nav a.active {
-  color: var(--blue);
+  color: var(--brand);
 }
 nav a.active:after,
 .tabs button[aria-pressed="true"]:after {
@@ -165,7 +167,7 @@ nav a.active:after,
   bottom: -1px;
   left: 0;
   right: 0;
-  background: var(--action);
+  background: var(--brand);
 }
 .count {
   font-size: 12px;
@@ -191,8 +193,8 @@ nav a.active:after,
   place-items: center;
 }
 .avatar {
-  background: light-dark(#e9e6ff, #333053);
-  color: light-dark(#4739b8, #afa5ff);
+  background: var(--brand-soft);
+  color: var(--brand);
   border-radius: 50%;
   width: 36px;
   height: 36px;
@@ -225,8 +227,8 @@ main.wrap {
 .primary {
   font-weight: 550;
   gap: 7px;
-  color: #fff;
-  background: var(--action);
+  color: var(--on-brand);
+  background: var(--brand);
   border-radius: 9px;
   padding: 0 17px;
   height: 42px;
@@ -235,8 +237,8 @@ main.wrap {
     inset 0 1px #ffffff30;
 }
 .primary:hover:not(:disabled) {
-  background: #4136c9;
-  color: white;
+  background: color-mix(in srgb, var(--brand) 88%, var(--on-brand));
+  color: var(--on-brand);
 }
 .tools {
   border-bottom: 1px solid var(--line);
@@ -253,11 +255,11 @@ main.wrap {
   color: var(--muted);
 }
 .tabs button[aria-pressed="true"] {
-  color: var(--blue);
+  color: var(--brand);
 }
 [aria-pressed="true"] .count {
-  background: light-dark(#e7e5fe, #333053);
-  color: var(--blue);
+  background: var(--brand-soft);
+  color: var(--brand);
 }
 .controls {
   gap: 12px;
@@ -285,7 +287,7 @@ main.wrap {
   outline: none;
 }
 .search:focus-within {
-  border-color: var(--blue);
+  border-color: var(--brand);
 }
 .switch {
   padding: 3px;
@@ -297,8 +299,8 @@ main.wrap {
   border-radius: 5px;
 }
 .switch button[aria-pressed="true"] {
-  color: var(--blue);
-  background: light-dark(#edebff, #333053);
+  color: var(--brand);
+  background: var(--brand-soft);
 }
 .cards {
   display: grid;
@@ -321,7 +323,7 @@ main.wrap {
 }
 .card:hover:not(:disabled) {
   color: inherit;
-  border-color: light-dark(#c5c3ea, #595781);
+  border-color: var(--brand-line);
   box-shadow: 0 5px 18px #15184810;
 }
 .art {
@@ -367,7 +369,7 @@ main.wrap {
   height: 19px;
 }
 .card:hover .title svg {
-  color: var(--blue);
+  color: var(--brand);
 }
 .meta {
   gap: 8px;
@@ -407,11 +409,11 @@ progress::-webkit-progress-bar {
   background: light-dark(#eeeff5, #2b3143);
 }
 progress::-webkit-progress-value {
-  background: var(--action);
+  background: var(--brand);
   border-radius: 9px;
 }
 progress::-moz-progress-bar {
-  background: var(--action);
+  background: var(--brand);
 }
 .rows .card {
   display: flex;
@@ -520,9 +522,9 @@ dialog .primary {
   color: var(--muted);
 }
 .task[aria-pressed="true"] span {
-  background: var(--action);
-  color: white;
-  border-color: var(--blue);
+  background: var(--brand);
+  color: var(--on-brand);
+  border-color: var(--brand);
 }
 .task svg {
   width: 14px;
@@ -676,7 +678,7 @@ form input {
   background: var(--surface);
   padding: 12px;
   border-radius: 8px;
-  color: var(--blue);
+  color: var(--brand);
 }
 .skip:focus {
   transform: none;
@@ -684,7 +686,7 @@ form input {
 #workspace:focus-visible,
 summary:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid #776be9;
+  outline: 3px solid var(--brand);
   outline-offset: 3px;
 }
 
@@ -704,12 +706,12 @@ body select:not([multiple]):not(.workspaceSelect select) {
     box-shadow 0.15s;
 }
 body select:not([multiple]):hover:enabled {
-  border-color: light-dark(#b4b7d4, #595781);
+  border-color: var(--brand-line);
 }
 body select:not([multiple]):is(:focus-visible, :open) {
   outline: none;
-  border-color: #8278ed;
-  box-shadow: 0 0 0 3px #6758e51c;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
 }
 body select:disabled {
   cursor: default;
@@ -763,12 +765,12 @@ body select:disabled {
   select:not([multiple]) option::checkmark {
     order: 1;
     margin-left: auto;
-    color: var(--blue);
+    color: var(--brand);
     font-weight: 700;
   }
   select:not([multiple]) option:checked {
-    background: light-dark(#eeecff, #333053);
-    color: light-dark(#4638c8, #afa5ff);
+    background: var(--brand-soft);
+    color: var(--brand);
     font-weight: 620;
   }
   select:not([multiple]) option:enabled:is(:focus-visible, :hover) {
@@ -776,7 +778,7 @@ body select:disabled {
     outline: 0;
   }
   select:not([multiple]) option:checked:is(:focus-visible, :hover) {
-    background: light-dark(#e5e2ff, #333053);
+    background: var(--brand-soft);
   }
   select:not([multiple]) option:disabled {
     color: light-dark(#9498a9, #adb5cb);
