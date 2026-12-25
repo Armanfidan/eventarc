@@ -1,0 +1,350 @@
+:root {
+  --rail: 230px;
+}
+body {
+  margin: 0;
+}
+#root:has(.sidebar) {
+  padding-left: var(--rail);
+}
+.sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--rail);
+  background: white;
+  z-index: 6;
+  border-right: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  padding: 26px 15px 14px;
+  gap: 34px;
+}
+.sidebar .brand {
+  padding-inline: 10px;
+}
+.sidebar nav {
+  display: grid;
+  height: auto;
+  gap: 5px;
+  order: initial;
+  margin: 0;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sidebar nav a,
+.sidebar .bell,
+.accountOptions a,
+.accountOptions button,
+.workspaceSelect,
+.accountTrigger {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 12px;
+  border-radius: 9px;
+  height: 44px;
+  font-size: 14px;
+  font-weight: 540;
+  text-decoration: none;
+  color: #555c70;
+  width: 100%;
+  transition:
+    background 0.16s,
+    color 0.16s;
+}
+.sidebar nav a svg {
+  display: block;
+}
+.sidebar nav a.active:after {
+  display: none;
+}
+.sidebar nav a:hover,
+.sidebar .bell:hover,
+.accountOptions a:hover,
+.accountOptions button:hover,
+.accountTrigger:hover,
+.workspaceSelect:hover {
+  background: #f5f6fa;
+  color: #272b39;
+}
+.sidebar nav a.active,
+.sidebar .bell.active {
+  background: #eeecff;
+  color: var(--blue);
+  font-weight: 630;
+}
+.sidebar .count,
+.sidebar .bell b {
+  position: static;
+  margin-left: auto;
+}
+.sidebar .railBottom {
+  margin-top: auto;
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.workspaceSelect {
+  position: relative;
+  border: 1px solid var(--line);
+  margin: 4px 0 10px;
+}
+.workspaceSelect select {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+  appearance: none;
+  padding: 0 32px 0 40px;
+  text-overflow: ellipsis;
+  font-size: 13px;
+  font-weight: 590;
+}
+.workspaceSelect svg,
+.accountTrigger > svg {
+  pointer-events: none;
+}
+.workspaceSelect svg:last-child,
+.accountTrigger > svg {
+  margin-left: auto;
+  width: 15px;
+}
+.accountMenu {
+  position: relative;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.accountTrigger {
+  padding: 6px;
+  height: auto;
+  text-align: left;
+  gap: 9px;
+  color: #252938;
+  font-weight: 600;
+}
+.accountTrigger .railLabel,
+.accountTrigger small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.accountTrigger small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+  margin-top: 3px;
+}
+.sidebar .avatar,
+.photoInput .avatar {
+  display: grid;
+  flex: none;
+  overflow: hidden;
+}
+.avatar img,
+.cover {
+  object-fit: cover;
+  width: 100%;
+  height: 100%;
+}
+.accountOptions {
+  position: absolute;
+  bottom: calc(100% + 5px);
+  left: 0;
+  width: max(100%, 192px);
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: white;
+  padding: 5px;
+  box-shadow: 0 8px 32px #2027461a;
+}
+.accountOptions button {
+  color: #b13449;
+  border-top: 1px solid var(--line);
+}
+.profilePage form {
+  margin-top: 24px;
+  background: white;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  max-width: 630px;
+  padding: clamp(16px, 3vw, 30px);
+}
+.profilePage .subtitle {
+  font-size: 13px;
+  margin-top: -10px;
+}
+.saveProfile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--blue);
+}
+.photoInput {
+  font-size: 13px;
+  margin: 16px 0;
+}
+.photoInput strong {
+  font-weight: 550;
+}
+.photoInput input[hidden] {
+  display: none;
+}
+.uploadRow {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.uploadRow .avatar {
+  width: 72px;
+  height: 72px;
+  font-size: 22px;
+}
+.coverPreview {
+  position: relative;
+  width: min(160px, 100%);
+  aspect-ratio: 2;
+  overflow: hidden;
+  border-radius: 10px;
+}
+.removePhoto {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  padding: 8px 0;
+}
+.fixedField {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 13px 14px;
+  background: #f6f7fa;
+  color: #787e8d;
+  border-bottom: 1px solid var(--line);
+}
+.fixedField strong {
+  font-weight: 520;
+}
+.fixedField svg {
+  width: 14px;
+  height: 14px;
+}
+.fixedField small {
+  margin-left: auto;
+}
+@media (max-width: 1180px) {
+  :root {
+    --rail: 202px;
+  }
+  .sidebar {
+    padding-inline: 10px;
+  }
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 970px) {
+  :root {
+    --rail: 62px;
+  }
+  .sidebar {
+    padding: 20px 8px 10px;
+    gap: 26px;
+  }
+  .sidebar .railLabel,
+  .sidebar .accountTrigger > svg,
+  .sidebar .workspaceSelect svg:last-child,
+  .sidebar nav .count,
+  .sidebar .pingCount {
+    display: none;
+  }
+  .sidebar nav a,
+  .sidebar .brand,
+  .sidebar .bell,
+  .workspaceSelect,
+  .accountTrigger {
+    justify-content: center;
+    padding: 0;
+    height: 44px;
+  }
+  .sidebar .workspaceSelect select {
+    opacity: 0;
+    padding: 0;
+  }
+  .workspaceSelect:focus-within {
+    outline: 2px solid var(--blue);
+  }
+  .sidebar .bell b {
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+  .sidebar .brand svg {
+    width: 26px;
+  }
+}
+@media (max-width: 600px) {
+  :root {
+    --rail: 49px;
+  }
+  .sidebar {
+    padding: 10px 4px;
+    gap: 16px;
+  }
+  .sidebar nav a,
+  .sidebar .bell,
+  .workspaceSelect,
+  .accountTrigger {
+    height: 39px;
+  }
+  .sidebar .avatar {
+    width: 31px;
+    height: 31px;
+  }
+  .sidebar ~ main.wrap {
+    width: 93%;
+  }
+  .sidebar ~ main .tabs {
+    gap: 12px;
+    overflow-x: auto;
+  }
+  .sidebar ~ main .tabs button {
+    flex: none;
+  }
+  .sidebar ~ main .heading {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .sidebar ~ main .heading h1 {
+    font-size: 25px;
+  }
+  .sidebar ~ main .primary {
+    padding: 0 10px;
+  }
+}
+@media (max-height: 460px) {
+  .sidebar {
+    gap: 6px;
+    padding-block: 4px;
+    overflow-y: auto;
+  }
+  .sidebar nav a,
+  .sidebar .bell,
+  .workspaceSelect {
+    height: 32px;
+  }
+  .accountOptions {
+    position: fixed;
+    left: 5px;
+    bottom: 50px;
+    width: 190px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .accountOptions {
+    animation: arrive 0.16s ease-out;
+  }
+}
