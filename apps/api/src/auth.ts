@@ -1,3 +1,5 @@
+import { resolveIdentity } from "./identity";
+import { transaction } from "./team";
 import { createHash, randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
 import type { FastifyInstance } from "fastify";
@@ -11,7 +13,7 @@ export function organisationRoute(route: string) {
   );
 }
 const callback = `${origin}/api/v1/auth/callback`;
-const config = () =>
+export const discoverIdentity = () =>
   oidc.discovery(
     runtime.issuer,
     runtime.client,
@@ -72,38 +74,56 @@ export async function auth(app: FastifyInstance, db: Database) {
   app.get("/api/v1/auth/login", async (_, res) => {
     const verifier = oidc.randomPKCECodeVerifier();
     const state = oidc.randomState();
-    const url = oidc.buildAuthorizationUrl(await config(), {
+    const nonce = oidc.randomNonce();
+    const url = oidc.buildAuthorizationUrl(await discoverIdentity(), {
       redirect_uri: callback,
       scope: "openid email profile",
       code_challenge: await oidc.calculatePKCECodeChallenge(verifier),
       code_challenge_method: "S256",
       state,
+      nonce,
       prompt: "login",
     });
-    res.setCookie("flow", `${state}.${verifier}`, { ...options, maxAge: 300 });
+    res.setCookie("flow", `${state}.${verifier}.${nonce}`, { ...options, maxAge: 300 });
     return res.redirect(url.href);
   });
   app.get("/api/v1/auth/callback", async (req, res) => {
-    const [state, verifier] = req.cookies.flow?.split(".") ?? [];
-    if (!state || !verifier) fail(400, "Restart sign-in");
+    const [state, verifier, nonce] = req.cookies.flow?.split(".") ?? [];
+    if (!state || !verifier || !nonce) fail(400, "Restart sign-in");
     res.clearCookie("flow", options);
     const tokens = await oidc.authorizationCodeGrant(
-      await config(),
+      await discoverIdentity(),
       new URL(callback + new URL(req.url, origin).search),
-      { expectedState: state, pkceCodeVerifier: verifier, idTokenExpected: true },
+      {
+        expectedState: state,
+        expectedNonce: nonce,
+        pkceCodeVerifier: verifier,
+        idTokenExpected: true,
+      },
     );
     const user = tokens.claims();
-    if (user?.email_verified !== true || typeof user.email !== "string")
+    if (
+      user?.email_verified !== true ||
+      typeof user.email !== "string" ||
+      !/^[^\s@,;<>]+@[^\s@,;<>]+$/.test(user.email) ||
+      !user.sub
+    )
       fail(403, "Verified email required");
     const token = secret();
-    await pool.query(
-      "insert into users values($1,$2,$3) on conflict(id) do update set email=excluded.email,name=case when exists(select 1 from user_profiles where actor=excluded.id) then users.name else excluded.name end",
-      [user.sub, user.email.toLowerCase(), user.name ?? user.email],
-    );
-    await pool.query("insert into sessions values($1,$2,now()+interval '8 hours')", [
-      digest(token),
-      user.sub,
-    ]);
+    const email = user.email.toLowerCase();
+    const login = {
+      issuer: user.iss,
+      subject: user.sub,
+      email,
+      name: typeof user.name === "string" ? user.name : email,
+    };
+    await transaction(db, async (c) => {
+      const id = await resolveIdentity(c, login, runtime.hosted);
+      await c.query("insert into sessions values($1,$2,now()+interval '8 hours')", [
+        digest(token),
+        id,
+      ]);
+    });
     res.setCookie(session, token, { ...options, maxAge: 28800 });
     return res.redirect(`${origin}/`);
   });

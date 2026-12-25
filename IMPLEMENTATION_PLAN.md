@@ -171,6 +171,14 @@ Implemented and verified locally. See the [two-person walkthrough](README.md#run
 
 The generated OpenAPI document supersedes the illustrative paths in section 5. M9 covers production readiness, M10 infrastructure and deployment, M11 data migration and launch. Native authentication, APNs and the Swift client remain deferred to M12–M13.
 
+### M9 — Production readiness
+
+- [x] Isolate hosted database bootstrap, migration verification and runtime configuration from all pilot fixtures.
+- [x] Resolve verified hosted identities by issuer and subject, enforce login nonce checks and limit API traffic.
+- [x] Support mounted secrets, TLS database and SMTP configuration, and a no-send provider preflight.
+- [x] Re-encode bounded private media and include it in the backup and restore rehearsal.
+- [x] Document [hosted operation and recovery](docs/HOSTED.md). Provider validation, deployment, backup scheduling and pilot import await M10–M11.
+
 ## 4. Proposed product defaults to validate
 
 | Decision | Initial behaviour | Validate by |

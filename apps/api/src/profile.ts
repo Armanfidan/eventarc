@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import type { Database } from "../../../packages/db/src";
@@ -6,7 +7,7 @@ import { transaction } from "./team";
 
 export const imageInput = { type: "string", maxLength: 800023 };
 const key = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
-function jpeg(data: string, limit: number) {
+export async function jpeg(data: string, limit: number) {
   if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(data))
     fail(400, "Choose a valid photo");
   const bytes = Buffer.from(data.slice(23), "base64");
@@ -17,7 +18,21 @@ function jpeg(data: string, limit: number) {
     bytes.readUInt16BE(bytes.length - 2) !== 0xffd9
   )
     fail(400, "Invalid image or file too large");
-  return bytes;
+  try {
+    const image = sharp(bytes, { limitInputPixels: 12000000, failOn: "warning" });
+    const info = await image.metadata();
+    if (info.format !== "jpeg" || (info.pages ?? 1) > 1) throw Error();
+    const size = limit === 150000 ? 512 : 2048;
+    const output = await image
+      .rotate()
+      .resize(size, size, { fit: "inside", withoutEnlargement: true })
+      .jpeg({ quality: 85 })
+      .toBuffer();
+    if (output.length > limit) throw Error();
+    return output;
+  } catch {
+    return fail(400, "Invalid image or file too large");
+  }
 }
 // Accept a previously saved workspace cover or a new browser-encoded JPEG.
 export async function saveCover(c: PoolClient, org: string, data?: string): Promise<string | null> {
@@ -32,7 +47,7 @@ export async function saveCover(c: PoolClient, org: string, data?: string): Prom
   return (
     await c.query("insert into event_images(org,jpeg) values($1,$2) returning id", [
       org,
-      jpeg(data, 600000),
+      await jpeg(data, 600000),
     ])
   ).rows[0].id;
 }
@@ -89,7 +104,7 @@ export function profiles(app: FastifyInstance, db: Database) {
         if (photo !== undefined)
           await c.query(
             "update user_profiles set photo=$2,photo_id=case when $2::bytea is null then null else gen_random_uuid() end where actor=$1",
-            [id, photo ? jpeg(photo, 150000) : null],
+            [id, photo ? await jpeg(photo, 150000) : null],
           );
         return { ok: true };
       }),

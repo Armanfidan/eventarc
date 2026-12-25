@@ -1,3 +1,4 @@
+import rateLimit from "@fastify/rate-limit";
 import { randomUUID } from "node:crypto";
 import { runtime } from "./config";
 import swagger from "@fastify/swagger";
@@ -78,6 +79,7 @@ const params = object({ id: uuid });
 
 export async function buildApp(db: Database, logger = false) {
   const app = Fastify({
+    trustProxy: runtime.proxy,
     // Older web builds used the demo prefix and the activate verb.
     rewriteUrl: (request) =>
       (request.url ?? "/")
@@ -98,6 +100,11 @@ export async function buildApp(db: Database, logger = false) {
     openapi: { info: { title: "eventArc API", version: "1.0.0" } },
   });
   app.addHook("onRequest", async (req, reply) => {
+    reply
+      .header("x-content-type-options", "nosniff")
+      .header("referrer-policy", "no-referrer")
+      .header("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+    if (runtime.hosted) reply.header("strict-transport-security", "max-age=31536000");
     reply.header("x-request-id", req.id).header("cache-control", "no-store");
     if (!runtime.hosts.has(req.hostname) || (req.headers.origin && req.headers.origin !== origin)) {
       return reply.code(403).send({ requestId: req.id, message: "Invalid host or origin" });
@@ -110,6 +117,16 @@ export async function buildApp(db: Database, logger = false) {
         "Slow API response",
       );
   });
+  if (runtime.hosted) {
+    await app.register(rateLimit, {
+      max: 300,
+      timeWindow: "1 minute",
+      global: false,
+      allowList: (req) => req.url === "/ready" || req.url === "/health",
+    });
+    // Run before session lookup, including requests that will fail authentication.
+    app.addHook("onRequest", app.rateLimit());
+  }
   await auth(app, db);
   profiles(app, db);
   team(app, db);
@@ -130,9 +147,11 @@ export async function buildApp(db: Database, logger = false) {
         (err as { publicMessage?: string }).publicMessage ??
         (dbError
           ? "Duplicate or invalid reference"
-          : code === 500
-            ? "Request failed"
-            : "Invalid request"),
+          : code === 429
+            ? "Too many requests. Try again later."
+            : code === 500
+              ? "Request failed"
+              : "Invalid request"),
     });
   });
   app.get("/health", { schema: { response: { 200: status } } }, async () => ({ ok: true }));

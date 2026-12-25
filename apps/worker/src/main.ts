@@ -1,5 +1,6 @@
 import { runtime } from "../../api/src/config";
-import { createTransport } from "nodemailer";
+import { transport } from "./transport";
+import { verifyHosted } from "../../../packages/db/src/hosted";
 import { connectRuntime } from "../../../packages/db/src";
 import { digest, secret } from "../../api/src/auth";
 import { deliverNext, scheduleDue } from "../../api/src/delivery";
@@ -7,18 +8,8 @@ import { mailContent } from "../../api/src/mail";
 import { transaction } from "../../api/src/team";
 
 const db = connectRuntime();
-if (runtime.hosted && (!process.env.SMTP_URL || !process.env.MAIL_FROM))
-  throw Error("Missing SMTP_URL or MAIL_FROM");
-const from = process.env.MAIL_FROM ?? "eventArc <team@eventarc.test>";
-const smtp = runtime.hosted
-  ? createTransport(process.env.SMTP_URL as string)
-  : createTransport({
-      host: "127.0.0.1",
-      port: 51025,
-      ignoreTLS: true,
-      connectionTimeout: 3000,
-      socketTimeout: 5000,
-    });
+if (runtime.hosted) await verifyHosted(db.$client);
+const { smtp, from } = transport(runtime.hosted);
 async function deliver() {
   await transaction(db, async (c) => {
     const {
@@ -39,7 +30,7 @@ async function deliver() {
           job.name,
           [`You have been invited to ${job.name}. Sign in with ${job.email} within 48 hours.`],
           "Join",
-          `${job.origin}/#invite=${token}`,
+          `${runtime.hosted ? runtime.origin : job.origin}/#invite=${token}`,
         ),
       });
     } catch {
@@ -67,15 +58,21 @@ async function heartbeat(failed = false) {
 }
 let nextScan = 0;
 console.log("Worker ready");
-for (;;) {
+let stopping = false;
+for (const signal of ["SIGINT", "SIGTERM"])
+  process.once(signal, () => {
+    stopping = true;
+  });
+while (!stopping) {
   try {
     await db.$client.query("update workflow_outbox set delivered=now() where delivered is null");
     await deliver();
     if (Date.now() >= nextScan) {
+      await db.$client.query("delete from sessions where expires<=now()");
       await scheduleDue(db, new Date());
       nextScan = Date.now() + 15000;
     }
-    for (let i = 0; i < 50; i++)
+    for (let i = 0; i < 50 && !stopping; i++)
       if (
         !(await deliverNext(
           db,
@@ -92,3 +89,5 @@ for (;;) {
   }
   await new Promise((resolve) => setTimeout(resolve, 1000));
 }
+smtp.close();
+await db.$client.end();

@@ -127,7 +127,9 @@ export function Profile({ user }: { user: User }) {
           Contact email
           <input type="email" name="email" required maxLength={254} defaultValue={user.email} />
         </label>
-        <p className="subtitle">Your sign-in email remains {user.loginEmail}.</p>
+        <p className="subtitle">
+          Sign-in and notifications use your verified email, {user.loginEmail}.
+        </p>
         <label>
           Details
           <textarea name="details" rows={4} maxLength={2000} defaultValue={user.details} />

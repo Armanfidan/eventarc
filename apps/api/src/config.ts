@@ -1,10 +1,9 @@
-import "dotenv/config";
+import { isHosted } from "../../../packages/db/src/settings";
 
 export function configuration(env: NodeJS.ProcessEnv) {
   const port = Number(env.API_PORT ?? 3100);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error("Invalid API_PORT");
-  const hosted =
-    env.NODE_ENV === "production" || (!!env.EVENTARC_DATABASE_URL && !env.EVENTARC_TEST_DATABASE);
+  const hosted = isHosted(env);
   function setting(name: string, fallback: string) {
     const value = env[name]?.trim();
     if (!value && hosted) throw Error(`Missing ${name}`);
@@ -27,9 +26,12 @@ export function configuration(env: NodeJS.ProcessEnv) {
   if (web.pathname !== "/") throw Error("WEB_ORIGIN must be an origin");
   const issuer = address("OIDC_ISSUER", "http://127.0.0.1:58080/realms/eventarc");
   const hosts = new Set([web.hostname, ...(hosted ? [] : ["localhost", "127.0.0.1"])]);
+  if (hosted && [web, issuer].some((u) => ["localhost", "127.0.0.1", "[::1]"].includes(u.hostname)))
+    throw Error("Hosted URLs cannot be loopback");
   if (env.API_HOSTNAME) hosts.add(env.API_HOSTNAME);
   return {
     port,
+    proxy: env.TRUSTED_PROXY || (false as const),
     host: env.API_BIND ?? "127.0.0.1",
     hosts,
     origin: web.origin,

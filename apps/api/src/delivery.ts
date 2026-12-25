@@ -196,7 +196,7 @@ export async function deliverNext(
     await lock(c, job.org, job.event);
     const row = (
       await c.query(
-        `select coalesce((select contact from user_profiles where actor=u.id),u.email) email,coalesce(p.instant,false) instant,coalesce(p.scheduled,true) scheduled,
+        `select u.email,coalesce(p.instant,false) instant,coalesce(p.scheduled,true) scheduled,
  e.name,w.title,w.completed_at,w.review,v.state from eligible_notifications n join users u on u.id=n.actor
  join demo.events e on e.id=n.event join event_versions v on v.org=n.org and v.event=n.event
  left join work_items w on w.org=n.org and w.event=n.event and w.id=n.item

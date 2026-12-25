@@ -6,7 +6,7 @@ The API and worker share PostgreSQL and the workflow engine. A client needs only
 
 - Run `pnpm build:web` to type-check and build the web client and its imported dependencies without starting PostgreSQL, Fastify or the worker. Publish only `apps/web/dist` as static files. Configure SPA fallback for client paths.
 - Route `/api/*` before the SPA fallback to the shared API. Preserve the path, browser Origin, session cookies and response headers. Preserve the public web Host or use the allowed API hostname. Disable buffering on the change stream. The web build uses relative URLs and can move between environments without rebuilding.
-- Run `pnpm api` and `pnpm worker` separately for development. Run one scheduler for the initial deployment. Containers, production migrations, managed identities, secrets and live delivery verification are later milestones.
+- Run `pnpm api` and `pnpm worker` separately for development. Run one scheduler for the initial deployment. See [hosted operation](HOSTED.md) for the migration job, credentials and preflight.
 - Release the API first for this upgrade. Older web clients can keep using `/api/v1/demo/events`, `/api/v1/demo/events/{id}/activate` and `/api/v1/demo/tasks/{id}`. The server resolves them to the same handlers before authentication. The current web build needs the new server projections. Roll back the web build first if reverting both.
 - Keep v1 changes additive. Preserve field names, types, semantics and existing enum values. Use a parallel major version for incompatible changes. Regenerate with `pnpm contract`, review both files and run `pnpm check`. The drift check detects stale generated files. Compatibility still requires reviewing the diff.
 
@@ -57,6 +57,6 @@ Leave the variables unset for the local pilot. Keep hosted values out of the rep
 | EVENTARC_DATABASE_URL | Dedicated runtime PostgreSQL URL for API, worker and status. Requires an already provisioned schema |
 | SMTP_URL, MAIL_FROM | Worker transport URL and sender in hosted mode |
 
-Production mode requires the runtime database URL. Setting that URL also enables hosted configuration outside disposable tests. Hosted mode requires explicit HTTPS web and issuer URLs and a client ID. The worker requires mail settings too. Keep the same identity issuer for a database until account migration is implemented. The pilot maps subjects directly to user IDs.
+Production mode requires the runtime database URL. Setting that URL also enables hosted configuration outside disposable tests. Hosted mode requires explicit HTTPS web and issuer URLs and a client ID. The worker requires mail settings too. Plan explicit account migration when switching issuers. The pilot maps subjects directly to user IDs. Hosted mode maps the issuer and subject pair to an internal UUID.
 
 The local CLI retains its separate database guard. Never run seed or reset as part of deployment. The physical PostgreSQL schema named `demo` still holds event records for compatibility. No database rename or data migration is part of M8.

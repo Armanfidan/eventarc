@@ -4,6 +4,8 @@ See [Shared API and independent clients](docs/API.md) for the v1 contract, stand
 
 A local event planning workspace for AYA Nights and Lone Collective. See the [implementation plan](IMPLEMENTATION_PLAN.md) for delivery milestones. For a local pilot, use the [operations runbook](docs/OPERATIONS.md) and [guided rehearsal and feedback form](docs/PILOT.md).
 
+See [hosted operation](docs/HOSTED.md) for the separate production migration, preflight and backup commands.
+
 ## Start locally
 
 Use Node 22.22.3 (see `.nvmrc`), pnpm 11.25.0, Docker Desktop with the `docker-compose` command and Google Chrome for browser tests. On this Mac, if the shell selects Node 20, run `export PATH="/usr/local/bin:$PATH"` first and confirm with `node -v`.
