@@ -1,0 +1,31 @@
+import "dotenv/config";
+import { fileURLToPath } from "node:url";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { Pool } from "pg";
+import * as schema from "./schema";
+
+const local = "postgres://eventarc:eventarc_local@127.0.0.1:55432/eventarc_dev";
+export function ensureLocal(url: string, mode = process.env.NODE_ENV) {
+  if (mode === "production" || url !== local)
+    throw new Error("Demo requires the disposable eventarc_dev database on local port 55432.");
+}
+export function connect() {
+  const url = process.env.DATABASE_URL ?? local;
+  ensureLocal(url);
+  const test = process.env.EVENTARC_TEST_DATABASE;
+  if (test && !/^eventarc_test_[a-f0-9]{32}$/.test(test))
+    throw Error("Invalid local test database");
+  const pool = new Pool({
+    connectionString: test ? url.replace("/eventarc_dev", `/${test}`) : url,
+    connectionTimeoutMillis: 2000,
+  });
+  return drizzle(pool, { schema });
+}
+export type Database = ReturnType<typeof connect>;
+export function migrateLocal(db: Database) {
+  return migrate(db, {
+    migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
+    migrationsSchema: "eventarc_demo_history",
+  });
+}

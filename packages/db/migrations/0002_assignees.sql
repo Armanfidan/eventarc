@@ -1,0 +1,6 @@
+ALTER TABLE "demo"."tasks" ADD COLUMN "assignee" text;
+--> statement-breakpoint
+UPDATE demo.tasks SET assignee=CASE owner
+ WHEN 'Alex Morgan' THEN '11111111-1111-4111-8111-111111111110'
+ WHEN 'Sam Lee' THEN '11111111-1111-4111-8111-111111111111'
+ WHEN 'Mia Patel' THEN '11111111-1111-4111-8111-111111111112' END;
