@@ -599,3 +599,10 @@ fieldset.assignees {
   margin-left: auto;
   color: var(--muted);
 }
+
+.plans dialog.editor.graphEditor {
+  width: min(1180px, 96vw);
+}
+.lifecycleReveal .graphLoading {
+  min-height: calc(clamp(390px, 57vh, 680px) + 140px);
+}

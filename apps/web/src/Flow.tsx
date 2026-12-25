@@ -167,10 +167,25 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
   }
   useEffect(() => {
     if (!layout) return;
-    const frame = requestAnimationFrame(() => {
+    const center = () => {
       if (api.current) frameGraph(api.current, layout);
+    };
+    const frame = requestAnimationFrame(center);
+    // The blueprint may still be widening when the layout worker finishes.
+    const element = canvas.current;
+    if (view.expanded || !element?.closest(".lifecycleReveal"))
+      return () => cancelAnimationFrame(frame);
+    let width = element.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (element.clientWidth === width) return;
+      width = element.clientWidth;
+      center();
     });
-    return () => cancelAnimationFrame(frame);
+    observer.observe(element);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
   }, [layout, view.expanded]);
   function choose(id: string) {
     if (id) requestAnimationFrame(() => inspector.current?.scrollIntoView({ block: "nearest" }));

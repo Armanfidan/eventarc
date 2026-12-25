@@ -1,6 +1,24 @@
-import { watchMail } from "./mail";
 import { randomUUID } from "node:crypto";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { watchMail } from "./mail";
+
+async function toggleLifecycle(container: Locator, action: "Show" | "Hide") {
+  const button = container.getByRole("button", { name: `${action} lifecycle`, exact: true });
+  const animated = await button.evaluate(async (el) => {
+    (el as HTMLButtonElement).click();
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const panel = el.parentElement?.nextElementSibling;
+    const transition = panel
+      ?.getAnimations()
+      .find((t) => t instanceof CSSTransition && t.transitionProperty === "grid-template-rows");
+    if (!transition) return false;
+    await transition.finished;
+    return true;
+  });
+  expect(animated).toBe(true);
+  if (action === "Hide") await expect(container.locator(".lifecycleReveal")).toHaveCount(0);
+}
 
 async function login(page: Page, name: string) {
   await page.goto("/");
@@ -141,8 +159,21 @@ test("organisation access and shared workflow across two sessions", async ({
     await page.keyboard.press("Escape");
     await expect(editor).toBeVisible();
     await editor.locator(".stepSummary").filter({ hasText: "Approve artwork" }).click();
-    await page.getByText("Show lifecycle", { exact: true }).click();
+    await toggleLifecycle(editor, "Show");
     await expect(page.locator(".flowNode")).toHaveCount(4);
+    await expect
+      .poll(() =>
+        editor.locator(".graphCanvas").evaluate((canvas) => {
+          const rect = canvas.getBoundingClientRect();
+          const cards = Array.from(canvas.querySelectorAll(".flowNode"), (n) =>
+            n.getBoundingClientRect(),
+          );
+          const left = Math.min(...cards.map((c) => c.left));
+          const right = Math.max(...cards.map((c) => c.right));
+          return Math.abs((left + right - rect.left - rect.right) / 2);
+        }),
+      )
+      .toBeLessThan(2);
     await page.getByRole("button", { name: "Full workflow" }).click();
     await expect(page.locator(".flowNode")).toHaveCount(6);
     await expect(editor.locator(".graphUI")).not.toContainText("Check logo");
@@ -166,7 +197,7 @@ test("organisation access and shared workflow across two sessions", async ({
       .dragTo(handles("Approve artwork").locator(".target"));
 
     await expect(page.getByText(/Prerequisite added/)).toBeVisible();
-    await page.getByText("Hide lifecycle").click();
+    await toggleLifecycle(editor, "Hide");
     await page.getByText("Save draft").click();
     await page.getByText("Publish", { exact: true }).click();
     await expect(page.getByText("published · v1")).toBeVisible();
@@ -465,7 +496,7 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
     });
     expect(closeTransform).toContain("scale(0.98");
     await expect(automation).toHaveCount(0);
-    await overview.getByText("Show lifecycle").click();
+    await toggleLifecycle(overview, "Show");
     await expect(overview.locator(".flowNode").first()).toBeVisible();
     await overview.getByText("Full workflow", { exact: true }).click();
     await expect(overview.locator(".flowGroup.checkpoint")).toHaveCount(1);
@@ -501,7 +532,7 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
     await overview
       .locator(".graphCanvas")
       .screenshot({ path: info.outputPath("nested-mobile.png") });
-    await overview.getByText("Hide lifecycle").click();
+    await toggleLifecycle(overview, "Hide");
     await page.setViewportSize({ width: 390, height: 850 });
     await page.screenshot({ path: info.outputPath("overview-mobile.png"), fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(

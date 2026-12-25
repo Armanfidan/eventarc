@@ -1,6 +1,3 @@
-.plans dialog.graphEditor {
-  width: min(1180px, 96vw);
-}
 .graphSlot {
   min-width: 0;
   margin: 12px 0;

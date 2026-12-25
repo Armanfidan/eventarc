@@ -1,3 +1,4 @@
+import { Expandable } from "./Expandable";
 import { Temporal } from "@js-temporal/polyfill";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Copy, LockKeyhole, Plus } from "lucide-react";
@@ -172,13 +173,17 @@ function BlueprintWorkflow({
           {graph ? "Hide lifecycle" : "Show lifecycle"}
         </button>
       </div>
-      {graph && (
-        <GraphPanel
-          zone={zone}
-          graph={blueprintGraph(plan, steps, owner, dates)}
-          pick={(id) => reveal(Number(id))}
-        />
-      )}
+      <Expandable
+        className="lifecycleReveal"
+        open={graph}
+        render={() => (
+          <GraphPanel
+            zone={zone}
+            graph={blueprintGraph(plan, steps, owner, dates)}
+            pick={(id) => reveal(Number(id))}
+          />
+        )}
+      />
       <WorkflowCards
         steps={steps}
         owner={owner}
@@ -727,28 +732,32 @@ function Editor({
             {showGraph ? "Hide lifecycle" : "Show lifecycle"}
           </button>
         </div>
-        {showGraph && (
-          <GraphPanel
-            template
-            graph={blueprintGraph(plan, steps, owner)}
-            pick={(id) => reveal(Number(id))}
-            edit={async (from, to, remove) => {
-              if (!remove && !ready(steps, Number(from)))
-                throw Error("Complete the prerequisite first.");
-              const next = steps.map((n, i) =>
-                String(i) !== to
-                  ? n
-                  : {
-                      ...n,
-                      needs: remove
-                        ? n.needs.filter((j) => j !== Number(from))
-                        : [...n.needs, Number(from)],
-                    },
-              );
-              setSteps(validate(next));
-            }}
-          />
-        )}
+        <Expandable
+          className="lifecycleReveal"
+          open={showGraph}
+          render={() => (
+            <GraphPanel
+              template
+              graph={blueprintGraph(plan, steps, owner)}
+              pick={(id) => reveal(Number(id))}
+              edit={async (from, to, remove) => {
+                if (!remove && !ready(steps, Number(from)))
+                  throw Error("Complete the prerequisite first.");
+                const next = steps.map((n, i) =>
+                  String(i) !== to
+                    ? n
+                    : {
+                        ...n,
+                        needs: remove
+                          ? n.needs.filter((j) => j !== Number(from))
+                          : [...n.needs, Number(from)],
+                      },
+                );
+                setSteps(validate(next));
+              }}
+            />
+          )}
+        />
 
         <WorkflowList
           fields={fields}

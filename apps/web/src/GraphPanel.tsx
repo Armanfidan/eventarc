@@ -13,7 +13,7 @@ export type GraphProps = {
 };
 export function GraphPanel(props: GraphProps) {
   return (
-    <Suspense fallback={<p>Loading graph…</p>}>
+    <Suspense fallback={<p className="graphLoading">Loading graph…</p>}>
       <Flow {...props} />
     </Suspense>
   );

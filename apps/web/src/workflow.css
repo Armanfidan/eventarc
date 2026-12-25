@@ -140,9 +140,9 @@ dialog.drawer {
   max-width: 760px;
   width: 100%;
 }
-.planGrid article:has(.graphUI) {
+.planGrid article:has(.lifecycleReveal:not([inert])) {
   grid-column: 1 / -1;
-  max-width: none;
+  max-width: max(100%, 760px);
 }
 .planGrid article > .heading {
   flex-wrap: wrap;
