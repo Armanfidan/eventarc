@@ -394,7 +394,13 @@ function RuleEditor({ org, event, blueprint, close }: Scope & { close: () => voi
     show(undefined);
   }
   return (
-    <Modal className="automation" aria-label={`${level} automation`} ref={modal} onDismiss={close}>
+    <Modal
+      morphFromTrigger={false}
+      className="automation"
+      aria-label={`${level} automation`}
+      ref={modal}
+      onDismiss={close}
+    >
       <button type="button" className="close" aria-label="Close" onClick={dismiss}>
         <X />
       </button>

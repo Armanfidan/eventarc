@@ -90,10 +90,18 @@ export type ModalHandle = { finish: (after: () => void) => void };
 type Props = ComponentPropsWithoutRef<"dialog"> & {
   onDismiss: () => void;
   dirty?: boolean;
+  morphFromTrigger?: boolean;
   ref?: Ref<ModalHandle>;
 };
 
-export function Modal({ children, onDismiss, dirty, ref, ...props }: Props) {
+export function Modal({
+  children,
+  onDismiss,
+  dirty,
+  morphFromTrigger = true,
+  ref,
+  ...props
+}: Props) {
   const panel = useRef<HTMLDialogElement>(null);
   const source = useRef<HTMLElement | null>(null);
   const cancelMorph = useRef<(() => void) | null>(null);
@@ -107,15 +115,20 @@ export function Modal({ children, onDismiss, dirty, ref, ...props }: Props) {
     const dialog = panel.current;
     if (!dialog) return;
     const button = trigger ?? document.activeElement?.closest("button");
-    source.current =
+    const candidate =
       button?.closest<HTMLElement>(
         ".planGrid article, .personalRow, .workRow, .card, .goal, .track",
       ) ??
       button ??
       null;
     dialog.showModal();
-    const card = source.current;
-    if (card?.isConnected && !card.contains(dialog) && !reducedMotion()) {
+    // Only return to an element we actually morphed from on opening.
+    const card =
+      morphFromTrigger && candidate?.isConnected && !candidate.contains(dialog) && !reducedMotion()
+        ? candidate
+        : null;
+    source.current = card;
+    if (card) {
       if (typeof document.startViewTransition === "function") {
         cancelMorph.current = morph(dialog, card, false);
       } else {
