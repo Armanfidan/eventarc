@@ -288,7 +288,7 @@ export async function workspace(db: Database, req: ActorContext, id?: string) {
         ...n,
         inMyWork: open && (n.mine || (n.pending && n.canApprove)),
         canComplete: open && !n.blocked && (n.pending ? n.canApprove : n.mine),
-        canStart: open && n.mine && !n.pending && !n.claimant,
+        canStart: open && !n.blocked && n.mine && !n.pending && !n.claimant,
         canRelease: open && n.mine && !n.pending && n.claimedByMe,
       };
     });
@@ -595,6 +595,7 @@ export function command(db: Database, req: ActorContext, cmd: Command) {
       } else if (action === "claim" || action === "release") {
         if (!n.mine || n.mode === "automatic" || n.done || n.pending)
           fail(403, "Open assignment required");
+        if (action === "claim" && n.blocked) fail(409, "Complete prerequisites first");
         if (action === "claim" ? !!n.claimant : !n.claimedByMe)
           fail(409, "Task start status changed. Refresh and try again.");
         await c.query("update assignments set claimant=$4 where org=$1 and event=$2 and item=$3", [

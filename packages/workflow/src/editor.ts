@@ -1,4 +1,4 @@
-import { execution, type NodeSpec, order as dependencyOrder } from "./plan";
+import { directEdges, execution, type NodeSpec, order as dependencyOrder } from "./plan";
 
 export function ready(steps: NodeSpec[], i: number) {
   const n = steps[i];
@@ -91,7 +91,7 @@ export function moveStep(
 
 // Reduce the display only. Explicit edges remain editable even when another path implies them.
 export function visibleNeeds(nodes: NodeSpec[]) {
-  const edges = execution(nodes);
+  const edges = directEdges(nodes);
   const cache = new Map<number, Set<number>>();
   function ancestors(i: number) {
     const found = cache.get(i);
@@ -102,6 +102,11 @@ export function visibleNeeds(nodes: NodeSpec[]) {
     return result;
   }
   return nodes.map((n, i) =>
-    n.needs.filter((j) => !edges[i].some((k) => k !== j && ancestors(k).has(j))),
+    n.needs.filter((j) => {
+      // A child's own prerequisites cannot replace an entry condition on its parent.
+      for (let p = nodes[j]?.parent; p != null; p = nodes[p]?.parent)
+        if (p === i) return false;
+      return !n.needs.some((k) => k !== j && ancestors(k).has(j));
+    }),
   );
 }

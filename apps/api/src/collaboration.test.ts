@@ -122,7 +122,7 @@ test("role handover preserves attribution, invalidates claims and limits edits t
     };
     expect(await queue(other)).toMatchObject({
       event: { id: event, revision: life.revision },
-      task: { canStart: true, canComplete: false },
+      task: { canStart: false, canComplete: false },
     });
     expect(await queue(token)).toBeUndefined();
     const path = `workflow/events/${event}`;
@@ -141,13 +141,15 @@ test("role handover preserves attribution, invalidates claims and limits edits t
     const edge = { source: item, target: life.nodes[1].id, revision: life.revision };
     await post(`${path}/dependencies`, edge, 403, other);
     await post(`${path}/dependencies`, { ...edge, source: randomUUID() }, 400);
+    await act("claim", { item }, 409);
+    await act("complete", { item: life.nodes[1].id });
+    expect((await queue(other)).task.canStart).toBe(true);
     await act("claim", { item });
     await act("claim", { item }, 409);
     expect((await queue(other)).task).toMatchObject({ canStart: false, canRelease: true });
     await act("comment", { item, link: "javascript:invalid" }, 400);
     await act("ping", { item, recipient: randomUUID() }, 400);
     await act("assign", { item, direct: member }, 403);
-    await act("complete", { item: life.nodes[1].id });
     expect((await queue(other)).task.canComplete).toBe(true);
     expect((await read(other)).nodes[2].group).toBe("Due soon");
     await post("team/members", { actor: member, permission: "member", roles: [] });

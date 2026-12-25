@@ -1,6 +1,6 @@
 import type { Entry } from "./assignments";
 import { visibleNeeds } from "./editor";
-import type { NodeSpec, Work } from "./plan";
+import { inherit, type NodeSpec, type Work } from "./plan";
 
 export type Item = NodeSpec & Partial<Work> & { id: string; owner: string };
 export type Vertex = {
@@ -123,11 +123,29 @@ export function isExecution(e: Arc) {
 export function trace(graph: Graph, id: string) {
   const out = new Map<string, string[]>();
   const predecessors = new Set<string>();
-  for (const e of graph.edges.filter(isExecution)) {
-    if (e.target === id) predecessors.add(e.source);
-    const list = out.get(e.source) ?? [];
-    list.push(e.target);
-    out.set(e.source, list);
+  // Trace inherited requirements without drawing a copy of each ancestor arrow.
+  const index = new Map(graph.nodes.map((n, i) => [n.id, i]));
+  const inputs = graph.nodes.map(
+    (): Pick<NodeSpec, "parent" | "needs"> => ({ parent: null, needs: [] }),
+  );
+  const edges = graph.nodes.map(() => [] as number[]);
+  for (const edge of graph.edges) {
+    const source = index.get(edge.source),
+      target = index.get(edge.target);
+    if (source === undefined || target === undefined) continue;
+    if (edge.kind === "contains") inputs[target].parent = source;
+    if (edge.kind === "requires") inputs[target].needs.push(source);
+    if (isExecution(edge)) edges[target].push(source);
+  }
+  for (const [i, needs] of inherit(inputs, edges).entries()) {
+    const target = graph.nodes[i].id;
+    for (const j of needs) {
+      const source = graph.nodes[j].id;
+      if (target === id) predecessors.add(source);
+      const list = out.get(source) ?? [];
+      list.push(target);
+      out.set(source, list);
+    }
   }
   const successors = new Set(out.get(id));
   const impact = new Set(successors);

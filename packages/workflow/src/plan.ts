@@ -104,11 +104,34 @@ export function order(edges: number[][]) {
   for (const i of edges.keys()) visit(i);
   return sorted;
 }
-export function execution(nodes: NodeSpec[]) {
+export function directEdges(nodes: NodeSpec[]) {
   return nodes.map((s, i) => [
     ...s.needs,
     ...nodes.flatMap((child, j) => (child.parent === i && child.required ? [j] : [])),
   ]);
+}
+export function execution(nodes: NodeSpec[]) {
+  return inherit(nodes, directEdges(nodes));
+}
+export function inherit(nodes: Pick<NodeSpec, "parent" | "needs">[], edges: number[][]) {
+  const ancestors = nodes.map((node) => {
+    const path = new Set<number>();
+    for (let p = node.parent; p != null && nodes[p]; p = nodes[p].parent) {
+      if (path.has(p)) throw Error("Circular containment");
+      path.add(p);
+    }
+    return path;
+  });
+  return edges.map((direct, i) => {
+    const prerequisites = new Set(direct);
+    for (const parent of ancestors[i]) {
+      // A container's own descendants are completion requirements, never entry
+      // conditions. Older blueprints also list some of them explicitly in needs.
+      for (const j of nodes[parent].needs)
+        if (!ancestors[j]?.has(parent)) prerequisites.add(j);
+    }
+    return [...prerequisites];
+  });
 }
 export function validate(steps: Step[]) {
   const nodes = steps.map(normalize);
@@ -348,10 +371,10 @@ export function evaluate(nodes: Work[], now = Date.now()) {
     n.overdue = !n.done && remaining < 0;
     n.group = n.done
       ? "Complete"
-      : n.pending
-        ? "Awaiting approval"
-        : n.blocked
-          ? "Blocked"
+      : n.blocked
+        ? "Blocked"
+        : n.pending
+          ? "Awaiting approval"
           : n.overdue
             ? "Overdue"
             : remaining <= 72 * 3600000
