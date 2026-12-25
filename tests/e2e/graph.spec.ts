@@ -32,6 +32,7 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
       needs: i === 4 ? [] : i === 6 ? [3] : i % 10 > 1 ? [i - 1] : [],
       anchor: i % 10 === 3 ? i - 1 : "start",
     }));
+    steps[140].needs = [130];
     const version = (await api("workflow/blueprints", { base: null, name: "Large show", steps }))
       .id;
     const blueprint = (await api("workflow/blueprints"))[0];
@@ -74,6 +75,17 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
     await expect(page.locator(".flowNode")).toHaveCount(18);
     await expect(page.locator(".react-flow__attribution")).toHaveCount(0);
     await expect(page.locator(".react-flow__handle-top")).toHaveCount(18);
+    const before = graph.nodes[130].id,
+      after = graph.nodes[140].id;
+    const stage = `${event}:delivery`;
+    const arrow = (from: string, to: string) =>
+      page.locator(`.react-flow__edge[data-id="${from}-${to}"]`);
+    async function checkStageArrows() {
+      await expect(arrow(before, stage)).toBeAttached();
+      await expect(arrow(stage, after)).toBeAttached();
+      await expect(arrow(before, after)).toHaveCount(0);
+    }
+    await checkStageArrows();
     const picker = page.getByLabel("Relationships");
     if (await page.evaluate(() => CSS.supports("appearance:base-select"))) {
       await picker.click();
@@ -99,6 +111,10 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
       "150 work items, full graph (ms)",
       Math.round(performance.now() - started),
     );
+    await checkStageArrows();
+    await picker.selectOption("requires");
+    await expect(arrow(before, after)).toBeAttached();
+    await picker.selectOption("workflow");
     await page.getByRole("button", { name: "Role lanes" }).click();
     expect(goal.owner).toContain("Production");
     expect(goal.owner).toContain("Design");

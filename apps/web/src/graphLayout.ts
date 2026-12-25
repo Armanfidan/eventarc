@@ -60,6 +60,11 @@ export function visible(
     if (rep !== n.id) totals.set(rep, (totals.get(rep) ?? 0) + 1);
   }
   const nodes = graph.nodes.filter((n) => visible.get(n.id) === n.id);
+  // Only replace cross-stage arrows when Event Complete is drawn between the phases.
+  const showStages = relation === "workflow" && !lanes;
+  const throughDelivery =
+    showStages && nodes.some((n) => n.kind === "anchor" && n.id.endsWith(":delivery"));
+  const gates = new Map(nodes.map((n) => [n.id, n.gate]));
   const unique = new Map<string, Arc & { kind: Exclude<Arc["kind"], "completion"> }>();
 
   for (const e of graph.edges) {
@@ -69,14 +74,20 @@ export function visible(
     const source = visible.get(e.source),
       target = visible.get(e.target);
     if (!source || !target || source === target) continue;
+    if (
+      throughDelivery &&
+      e.kind === "requires" &&
+      gates.get(source) === "delivery" &&
+      gates.get(target) === "closure"
+    )
+      continue;
     const key = `${source}-${target}`;
 
     if (!unique.has(key) || e.kind === "requires")
       unique.set(key, { source, target, kind: e.kind });
   }
   const edges = [...unique.values()];
-  if (relation === "workflow" && !lanes)
-    edges.push(...stageLinks(nodes, edges, grouped ? parent : undefined));
+  if (showStages) edges.push(...stageLinks(nodes, edges, grouped ? parent : undefined));
   const rank = (n: Vertex) =>
     n.kind === "anchor"
       ? n.id.endsWith(":conception")
