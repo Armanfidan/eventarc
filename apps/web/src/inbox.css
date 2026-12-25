@@ -14,7 +14,7 @@
   font:
     600 10px Inter,
     sans-serif;
-  background: var(--blue);
+  background: var(--action);
   border-radius: 12px;
   color: white;
 }
@@ -27,7 +27,7 @@
   gap: 14px;
   width: min(365px, calc(100vw - 48px));
   padding: 16px;
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
   box-shadow: 0 8px 32px #21215622;
@@ -66,7 +66,7 @@
   gap: 20px;
 }
 .noticePanel {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 10px 24px 20px;
@@ -137,7 +137,7 @@ dialog.automation[open] {
   max-height: 28dvh;
   overflow: auto;
   overscroll-behavior: contain;
-  background: #f7f7fc;
+  background: light-dark(#f7f7fc, #202535);
   border-radius: 10px;
   padding: 0 12px;
 }

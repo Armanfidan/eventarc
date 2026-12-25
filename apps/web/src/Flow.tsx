@@ -1,3 +1,4 @@
+import { useAppearance } from "./Appearance";
 import {
   Background,
   Controls,
@@ -20,11 +21,17 @@ import { arrange, H, type Layout, visible, W } from "./graphLayout";
 import { useGraphExpansion } from "./useGraphExpansion";
 import "./graph.css";
 
-const colors: Record<Exclude<Relation, "completion">, string> = {
+const lightColors: Record<Exclude<Relation, "completion">, string> = {
   requires: "#5754ce",
   stage: "#97a1b5",
   deadline: "#bd650c",
   contains: "#128474",
+};
+const darkColors: typeof lightColors = {
+  requires: "#a69cff",
+  stage: "#98a6c2",
+  deadline: "#ffc074",
+  contains: "#59dbc2",
 };
 const labels: Record<Exclude<Relation, "completion">, string> = {
   requires: "Prerequisite",
@@ -92,6 +99,8 @@ const format = (n: Vertex, zone?: string) =>
       })
     : "";
 export default function Flow({ graph, pick, edit, zone, template }: GraphProps) {
+  const { mode: theme } = useAppearance();
+  const colors = theme === "dark" ? darkColors : lightColors;
   const [mode, setMode] = useState(0),
     [selected, select] = useState(""),
     [full, setFull] = useState(true);
@@ -308,7 +317,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
   const lines: Edge[] = edges.map((e) => {
     const lit =
       (e.source === selected || links.impact.includes(e.source)) && links.impact.includes(e.target);
-    const color = lit ? "#6342df" : colors[e.kind];
+    const color = lit ? (theme === "dark" ? "#c9baff" : "#6342df") : colors[e.kind];
     // Draw each dependency once, joining the nearest pair of cards.
     let source = e.source,
       target = e.target;
@@ -456,6 +465,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
             <div ref={canvas} className="graphCanvas">
               {layout ? (
                 <ReactFlow
+                  forceColorMode={theme}
                   proOptions={{ hideAttribution: true }}
                   nodes={cards}
                   edges={lines}
@@ -478,7 +488,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
                   }}
                   onPaneClick={() => choose("")}
                 >
-                  <Background gap={18} color="#cad1e1" />
+                  <Background gap={18} color={theme === "dark" ? "#49516b" : "#cad1e1"} />
                   <Controls showInteractive={false} />
                 </ReactFlow>
               ) : (

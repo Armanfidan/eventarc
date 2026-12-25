@@ -1,3 +1,4 @@
+import { AppearanceProvider, Settings } from "./Appearance";
 import { QueryClient, QueryClientProvider, useMutation, useQuery } from "@tanstack/react-query";
 import {
   ArrowUpRight,
@@ -208,7 +209,7 @@ function Workspace({ active, data }: { active: Session["organisations"][number];
           </div>
         ) : (
           <Routes>
-            <Route path="settings" element={<h1>Settings</h1>} />
+            <Route path="settings" element={<Settings />} />
             <Route path="profile" element={<Profile user={data.user} />} />
             {active.permission !== "member" && (
               <Route path="blueprints" element={<Blueprints org={organisation} />} />
@@ -707,10 +708,12 @@ const root = document.getElementById("root");
 if (root)
   createRoot(root).render(
     <QueryClientProvider client={client}>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/:org?/*" element={<App />} />
-        </Routes>
-      </BrowserRouter>
+      <AppearanceProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/:org?/*" element={<App />} />
+          </Routes>
+        </BrowserRouter>
+      </AppearanceProvider>
     </QueryClientProvider>,
   );

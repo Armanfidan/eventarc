@@ -1,0 +1,56 @@
+.appearance {
+  max-width: 560px;
+  margin-top: 26px;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+.appearance p {
+  margin: 8px 0 22px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.appearance [role="radiogroup"] {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 4px;
+  gap: 4px;
+  border-radius: 13px;
+  background: light-dark(#f2f3f8, #11141e);
+}
+.appearance label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 4px;
+  border-radius: 10px;
+  font-weight: 550;
+  color: var(--muted);
+  cursor: pointer;
+}
+.appearance input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.appearance label:has(:focus-visible) {
+  outline: 2px solid var(--blue);
+}
+.appearance label:hover {
+  color: var(--blue);
+}
+.appearance label:has(:checked) {
+  color: var(--blue);
+  background: var(--surface);
+  box-shadow: 0 1px 5px #10132924;
+}
+@media (max-width: 600px) {
+  .appearance label {
+    flex-direction: column;
+    font-size: 12px;
+  }
+}

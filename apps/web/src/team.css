@@ -1,6 +1,6 @@
 .welcome,
 .columns article {
-  background: white;
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 16px;
   padding: 26px;
@@ -43,7 +43,7 @@
   margin-top: 14px;
 }
 .team li ul {
-  border-left: 2px solid #dad6ff;
+  border-left: 2px solid light-dark(#dad6ff, #595781);
   padding-left: 14px;
 }
 .team .roleHeading,
@@ -65,7 +65,7 @@
   margin-top: 5px;
 }
 .team small.vacant {
-  color: #9a570c;
+  color: light-dark(#9a570c, #ffc47e);
 }
 .columns button {
   color: var(--blue);
@@ -87,7 +87,7 @@
   accent-color: var(--blue);
 }
 .danger {
-  color: #ae3744;
+  color: light-dark(#ae3744, #ff8d9f);
   font-size: 12px;
 }
 @media (max-width: 900px) {

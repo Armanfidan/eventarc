@@ -9,7 +9,7 @@
   border: 1px solid var(--line);
   padding: 22px;
   border-radius: 14px;
-  background: white;
+  background: var(--surface);
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -62,7 +62,7 @@ form select {
   margin-top: 8px;
 }
 .plans form footer {
-  background: white;
+  background: var(--surface);
   position: sticky;
   bottom: -28px;
   padding: 14px 0;
@@ -165,10 +165,10 @@ dialog.drawer {
   color: var(--muted);
 }
 .planGrid article > footer button:last-child:hover {
-  color: #ad3045;
+  color: light-dark(#ad3045, #ff8d9f);
 }
 .planGrid article > .heading small {
-  background: #f0eeff;
+  background: light-dark(#f0eeff, #333053);
   padding: 5px 9px;
   border-radius: 8px;
   font-weight: 600;

@@ -540,6 +540,16 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
     expect(closeTransform).toContain("scale(0.98");
     await expect(automation).toHaveCount(0);
     await toggleLifecycle(overview, "Show");
+    const flow = overview.locator(".react-flow");
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(flow).toHaveCSS("color-scheme", "dark");
+    await expect(flow.locator(".flowNode").first()).toBeVisible();
+    await expect(flow.locator(".react-flow__controls button").first()).toHaveCSS(
+      "background-color",
+      "rgb(27, 31, 45)",
+    );
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(flow).toHaveCSS("color-scheme", "light");
     await expect(overview.locator(".flowNode").first()).toBeVisible();
     await overview.getByText("Full workflow", { exact: true }).click();
     await expect(overview.locator(".flowGroup.checkpoint")).toHaveCount(1);
@@ -827,6 +837,23 @@ test("sidebar profile and private picture persist across sign-in", async ({
   await menu.click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  const root = page.locator("html");
+  const appearance = page.getByRole("radiogroup", { name: "Appearance" });
+  await expect(appearance.getByRole("radio", { name: "Automatic" })).toBeChecked();
+  await page.emulateMedia({ colorScheme: "light" });
+  await appearance.getByText("Dark", { exact: true }).click();
+  await expect(root).toHaveCSS("color-scheme", "dark");
+  await page.reload();
+  await expect(appearance.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(root).toHaveCSS("background-color", "rgb(17, 20, 30)");
+  await page.screenshot({ path: info.outputPath("dark-settings.png") });
+  await page.emulateMedia({ colorScheme: "dark" });
+  await appearance.getByText("Light", { exact: true }).click();
+  await expect(root).toHaveCSS("color-scheme", "light");
+  await appearance.getByText("Automatic", { exact: true }).click();
+  await expect(root).toHaveCSS("color-scheme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(root).toHaveCSS("color-scheme", "light");
   await menu.click();
   await page.getByRole("link", { name: "Profile", exact: true }).click();
   await page.getByLabel("Username").fill("alex.m");

@@ -17,8 +17,8 @@ export function Cover({ image }: { image?: unknown }) {
     >
       <defs>
         <linearGradient id={`${id}wash`} x1="0" y1="0" x2="1" y2="1">
-          <stop stopColor="#edf2ff" />
-          <stop offset="1" stopColor="#d2deff" />
+          <stop stopColor="light-dark(#edf2ff, #293658)" />
+          <stop offset="1" stopColor="light-dark(#d2deff, #1d2640)" />
         </linearGradient>
         <pattern id={`${id}grid`} width="16" height="16" patternUnits="userSpaceOnUse">
           <path d="M16 0H0V16" fill="none" stroke="#849eee" strokeOpacity=".4" />

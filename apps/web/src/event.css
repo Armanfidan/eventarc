@@ -1,7 +1,7 @@
 .event {
   margin-top: -16px;
-  --ink: #242733;
-  --soft: #727789;
+  --ink: light-dark(#242733, #eef0fa);
+  --soft: light-dark(#727789, #adb5cb);
   color: var(--ink);
   overflow-wrap: anywhere;
 }
@@ -63,7 +63,7 @@
 .event select {
   border: 1px solid var(--line);
   border-radius: 9px;
-  background: white;
+  background: var(--surface);
   padding: 10px 14px;
   font-size: 13px;
   font-weight: 550;
@@ -80,7 +80,7 @@
 .metrics {
   border: 1px solid var(--line);
   border-radius: 15px;
-  background: white;
+  background: var(--surface);
   box-shadow: 0 2px 3px #1b1c3003;
   padding: 24px;
   margin-bottom: 20px;
@@ -139,7 +139,7 @@
   line-height: 1.55;
 }
 .metrics small:first-child {
-  color: #4a5060;
+  color: light-dark(#4a5060, #c6cbdf);
   font-size: 13px;
   font-weight: 550;
 }
@@ -149,10 +149,10 @@
 }
 .event .red,
 .event [role="alert"] {
-  color: #bd3442;
+  color: light-dark(#bd3442, #ff8d9f);
 }
 .event .amber {
-  color: #a25c0b;
+  color: light-dark(#a25c0b, #ffc47e);
 }
 .eventGrid {
   display: grid;
@@ -163,7 +163,7 @@
 .workRow,
 .goal,
 .next {
-  border-top: 1px solid #eceef3;
+  border-top: 1px solid light-dark(#eceef3, #2b3143);
   width: 100%;
   text-align: left;
 }
@@ -190,7 +190,7 @@
   margin-top: 4px;
 }
 .event .tick {
-  border: 1.5px solid #cdd1de;
+  border: 1.5px solid light-dark(#cdd1de, #394057);
   color: var(--muted);
   width: 19px;
   height: 19px;
@@ -200,7 +200,7 @@
   flex: none;
 }
 .event .tick:not(:disabled):hover {
-  background: var(--blue);
+  background: var(--action);
   border-color: var(--blue);
 }
 .event .tick svg {
@@ -208,8 +208,8 @@
   height: 13px;
 }
 .event .tick.checked {
-  background: #e1f5ed;
-  color: #10835e;
+  background: light-dark(#e1f5ed, #20423f);
+  color: light-dark(#10835e, #66debf);
   border-color: transparent;
 }
 .badge {
@@ -217,8 +217,8 @@
   align-items: center;
   width: fit-content;
   border-radius: 20px;
-  color: #5143c9;
-  background: #efedff;
+  color: light-dark(#5143c9, #afa5ff);
+  background: light-dark(#efedff, #333053);
   padding: 5px 10px;
   font-size: 11px;
   font-weight: 600;
@@ -234,18 +234,18 @@
   margin-right: 6px;
 }
 .badge.Complete {
-  background: #e5f7ef;
-  color: #117354;
+  background: light-dark(#e5f7ef, #20423f);
+  color: light-dark(#117354, #66debf);
 }
 .badge.Overdue,
 .badge.Review {
-  background: #ffedef;
-  color: #b63342;
+  background: light-dark(#ffedef, #482832);
+  color: light-dark(#b63342, #ff8d9f);
 }
 .badge.Blocked,
 .badge.Awaiting {
-  background: #fff2dd;
-  color: #92540d;
+  background: light-dark(#fff2dd, #493522);
+  color: light-dark(#92540d, #ffc47e);
 }
 .goal,
 .next {
@@ -254,7 +254,7 @@
 .goal svg,
 .next svg,
 .rowMain > svg {
-  color: #858b9e;
+  color: light-dark(#858b9e, #adb5cb);
 }
 .next {
   font-size: 13px;
@@ -295,7 +295,7 @@
 }
 .track > div {
   position: relative;
-  background-image: linear-gradient(to right, #f0f1f5 1px, transparent 1px);
+  background-image: linear-gradient(to right, light-dark(#f0f1f5, #2b3143) 1px, transparent 1px);
 }
 .track > span,
 .track > time,
@@ -310,7 +310,7 @@
   position: absolute;
   height: 100%;
   width: 2px;
-  background: var(--blue);
+  background: var(--action);
   top: 0;
 }
 .scale em {
@@ -352,7 +352,7 @@
   background: #eeaa47;
 }
 .track:hover {
-  background: #f9f9ff;
+  background: light-dark(#f9f9ff, #202535);
 }
 @media (max-width: 940px) {
   .eventGrid {
@@ -463,7 +463,7 @@ form input[type="checkbox"] {
     position: sticky;
     left: 0;
     z-index: 1;
-    background: white;
+    background: var(--surface);
     border-right: 1px solid var(--line);
     width: 128px;
   }
@@ -487,7 +487,7 @@ form input[type="checkbox"] {
 }
 .personal .panel {
   padding: 0 22px;
-  background: white;
+  background: var(--surface);
   border-radius: 16px;
   border: 1px solid var(--line);
 }
@@ -518,7 +518,7 @@ form input[type="checkbox"] {
 .personalRow .waitingLink,
 .drawer .waitingLink,
 .entry a {
-  color: #5046e5;
+  color: light-dark(#5046e5, #afa5ff);
 }
 .personalRow small,
 .entry small {
@@ -534,8 +534,8 @@ form input[type="checkbox"] {
   text-align: left;
 }
 .pingCount {
-  background: #fce9e7;
-  color: #9c3533;
+  background: light-dark(#fce9e7, #482832);
+  color: light-dark(#9c3533, #ff8d9f);
   padding: 3px 6px;
   border-radius: 8px;
   font-size: 12px;
@@ -554,7 +554,7 @@ form input[type="checkbox"] {
   width: 100%;
   margin: 8px 0 16px;
   border: 1px solid var(--line);
-  background: white;
+  background: var(--surface);
   border-radius: 9px;
   padding: 11px;
   font: inherit;
@@ -607,7 +607,7 @@ form input[type="checkbox"] {
   position: relative;
 }
 .taskRow:hover .openWork {
-  color: #5046e5;
+  color: light-dark(#5046e5, #afa5ff);
 }
 .event.workOverlay {
   margin: 0;
@@ -638,7 +638,7 @@ body:has(.workPopup[open]) {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #5046e5;
+  color: light-dark(#5046e5, #afa5ff);
   text-decoration: none;
   font-weight: 600;
 }
