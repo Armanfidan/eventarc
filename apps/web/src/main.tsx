@@ -598,7 +598,7 @@ function Details({ show, admin, me }: { show: Show; admin: boolean; me: string }
           disabled={publish.isPending}
           onClick={() => publish.mutate(show.id)}
         >
-          Activate event
+          Publish event
         </button>
       )}
       {milestone ? (

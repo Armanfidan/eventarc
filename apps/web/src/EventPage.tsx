@@ -420,7 +420,7 @@ export function EventPage({
                   disabled={busy}
                   onClick={() => run("activate")}
                 >
-                  Activate event
+                  Publish event
                 </button>
               )}
             </div>
@@ -433,7 +433,7 @@ export function EventPage({
             ))}
           </div>
           {!drawer && error}
-          {show.draft && warnings && <p className="red">Before activation · {warnings}</p>}
+          {show.draft && warnings && <p className="red draftNotice">Not published · {warnings}</p>}
           <div key={view} ref={panel} className="tabContent">
             {view === "Overview" && (
               <>
@@ -451,11 +451,13 @@ export function EventPage({
                     </small>
                   </div>
                   <div>
-                    <small>Event date</small>
-                    <b>{show.days === 0 ? "Today" : `${Math.abs(show.days)} days`}</b>
-                    <small>
-                      {show.days < 0 ? "Since event" : "Until event"} · {zone}
-                    </small>
+                    <small>{show.days < 0 ? "Time since event" : "Event in"}</small>
+                    <b>
+                      {show.days === 0
+                        ? "Today"
+                        : `${Math.abs(show.days)} ${Math.abs(show.days) === 1 ? "day" : "days"}`}
+                    </b>
+                    <small>{zone}</small>
                   </div>
                   <button
                     type="button"

@@ -241,7 +241,7 @@ test("organisation access and shared workflow across two sessions", async ({
     await page.getByText("Save draft").click();
     await sam.goto(`/${id}/work`);
     await expect(sam.getByText("You're all caught up.")).toBeVisible();
-    await page.getByText("Activate event").click();
+    await page.getByText("Publish event").click();
     await expect(page.getByRole("button", { name: "Approve artwork", exact: true })).toBeDisabled();
     await expect(sam.getByText("Produce artwork", { exact: true })).toBeVisible({ timeout: 8000 });
     await expect(sam.getByText("Waiting for Produce artwork →")).toBeVisible();
@@ -808,7 +808,7 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     await expect(page.getByLabel("Venue")).toHaveValue("Main hall");
     await expect(page.getByLabel("Description")).toHaveValue("Doors at six");
     await page.getByText("Save draft").click();
-    await expect(page.getByText("Activate event")).toBeVisible();
+    await expect(page.getByText("Publish event")).toBeVisible();
     const life = (await (await page.request.get("/api/v1/demo/events", { headers })).json())[0]
       .lifecycle;
     expect(life.nodes[0].owner).toBe("Alex Morgan");

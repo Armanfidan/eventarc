@@ -174,7 +174,7 @@ for (const width of [1360, 390]) {
       await expect(page.locator(".poster svg.cover")).toBeVisible();
       await expect(page.getByText("Capacity agreed", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Overview", exact: true }).click();
-      await page.getByText("Activate event").click();
+      await page.getByText("Publish event").click();
       await page.getByText("Add task", { exact: true }).click();
       await expect(page.getByRole("button", { name: "Assignees" })).toBeVisible();
       await page.screenshot({ path: testInfo.outputPath("new-task.png") });

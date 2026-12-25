@@ -147,6 +147,9 @@
   height: 5px;
   margin: 0;
 }
+.event .draftNotice {
+  margin-bottom: 16px;
+}
 .event .red,
 .event [role="alert"] {
   color: light-dark(#bd3442, #ff8d9f);
