@@ -1,0 +1,563 @@
+import { randomUUID } from "node:crypto";
+import { expect, type Page, test } from "@playwright/test";
+
+async function login(page: Page, name: string) {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.locator("#username").fill(name);
+  await page.locator("#password").fill("local-demo-only");
+  await page.locator("#kc-login").click();
+  await page.waitForURL("http://127.0.0.1:5174/");
+}
+test("organisation access and shared workflow across two sessions", async ({
+  browser,
+  page,
+  request,
+}, testInfo) => {
+  test.setTimeout(60000);
+  page.setDefaultTimeout(10000);
+  const org = `Show ${randomUUID()}`;
+  await login(page, "alex");
+  await page.getByLabel("Organisation", { exact: true }).selectOption("/new");
+  await page.getByLabel("Organisation name").fill(org);
+  await page.getByRole("button", { name: "Create organisation" }).click();
+  await page.waitForURL("**/team");
+  const id = new URL(page.url()).pathname.split("/")[1];
+  const headers = { "x-organisation": id, origin: "http://127.0.0.1:5174" };
+  const sam = await browser.newPage();
+  sam.setDefaultTimeout(10000);
+  try {
+    for (const name of ["Production", "Lighting"]) {
+      await page.getByText("Add role", { exact: true }).click();
+      await page.getByLabel("Role name").fill(name);
+      if (name === "Lighting")
+        await page.getByLabel("Reports to").selectOption({ label: "Production" });
+      await page.getByText("Save", { exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.getByText(name, { exact: true })).toBeVisible();
+    }
+    const branch = page.locator("summary").filter({ hasText: "Production" });
+    await branch.press("Enter");
+    await expect(page.getByLabel("Edit Lighting")).toBeHidden();
+    await branch.press("Enter");
+    await expect(page.getByLabel("Edit Lighting")).toBeVisible();
+    await page.getByLabel("Edit Production").click();
+    await page.getByLabel("Reports to").selectOption({ label: "Lighting" });
+    await page.getByText("Save", { exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText("descendants");
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Discard changes" }).click();
+    await page.getByText("Invite member", { exact: true }).click();
+    await page.getByLabel("Email address").fill("sam@example.test");
+    await page.getByLabel("Lighting", { exact: true }).check();
+    await page.getByText("Send invitation").click();
+    let mailId = "";
+    await expect
+      .poll(
+        async () => {
+          const messages = (
+            await (await request.get("http://127.0.0.1:58025/api/v1/messages")).json()
+          ).messages;
+          mailId = messages.find((m: { Subject: string }) => m.Subject === `Join ${org}`)?.ID;
+          return Boolean(mailId);
+        },
+        { timeout: 12000 },
+      )
+      .toBe(true);
+    const mail = await (
+      await request.get(`http://127.0.0.1:58025/api/v1/message/${mailId}`)
+    ).json();
+    const link = mail.Text.trim().split("\n").pop();
+    const accept = () =>
+      page.request.post("/api/v1/invitations/accept", {
+        headers,
+        data: { token: link.split("=")[1] },
+      });
+    expect((await accept()).status()).toBe(403);
+    await login(sam, "sam");
+    expect((await sam.request.get("/api/v1/team", { headers })).status()).toBe(403);
+    await sam.goto(link);
+
+    await sam.getByText("Accept invitation", { exact: true }).click();
+    await expect(sam.getByRole("heading", { name: "Team", exact: true })).toBeVisible();
+    await expect(sam.locator("li small").filter({ hasText: "Sam Lee" })).toBeVisible();
+    await sam.screenshot({ path: testInfo.outputPath("team.png") });
+    expect(
+      (
+        await sam.request.post("/api/v1/invitations/accept", {
+          headers,
+          data: { token: link.split("=")[1] },
+        })
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await sam.request.get("/api/v1/demo/events", { headers: { "x-organisation": "aya" } })
+      ).status(),
+    ).toBe(403);
+    expect(
+      (
+        await sam.request.post("/api/v1/team/roles", {
+          headers,
+          data: { name: "Other", id: null, parent: null },
+        })
+      ).status(),
+    ).toBe(403);
+    await page.reload();
+    await page.getByLabel("Manage Alex Morgan").click();
+    await page.getByLabel("Lighting", { exact: true }).check();
+    await page.getByText("Save", { exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByText("Blueprints", { exact: true }).click();
+    await page.getByText("New blueprint", { exact: true }).click();
+    await page.getByLabel("Blueprint name").fill("Creative launch");
+    const editor = page.getByRole("dialog", { name: "Blueprint editor" });
+    await expect(editor.locator(".step-milestone .step-task")).toHaveCount(2);
+    await page.screenshot({ path: testInfo.outputPath("workflow-list.png") });
+    for (const summary of await editor.locator(".stepSummary").all()) {
+      await summary.click();
+      await editor.getByRole("button", { name: "Assignees" }).click();
+      await editor.getByRole("checkbox", { name: "Lighting" }).check();
+      await editor.getByRole("button", { name: "Done", exact: true }).click();
+      await summary.click();
+    }
+    await editor.locator(".stepSummary").filter({ hasText: "Approve artwork" }).click();
+    await editor.getByRole("button", { name: "Prerequisites", exact: true }).click();
+    const option = editor.getByRole("checkbox", { name: /Produce artwork/ });
+    await expect(option).toBeChecked();
+    await option.uncheck();
+    await editor.getByLabel("Find prerequisite").fill("produce");
+    await option.check();
+    await page.keyboard.press("Escape");
+    await expect(editor).toBeVisible();
+    await editor.locator(".stepSummary").filter({ hasText: "Approve artwork" }).click();
+    await page.getByText("Show lifecycle", { exact: true }).click();
+    await expect(page.locator(".flowNode")).toHaveCount(4);
+    await page.getByRole("button", { name: "Full workflow" }).click();
+    await expect(page.locator(".flowNode")).toHaveCount(6);
+    await expect(editor.locator(".react-flow__edge-path[style*=dasharray]")).toHaveCount(0);
+    await expect(editor.getByText("Required for", { exact: true })).toHaveCount(0);
+    await page.getByRole("button", { name: "Approve artwork", exact: true }).press("Enter");
+    await page.getByRole("button", { name: "Remove Produce artwork" }).click();
+    const handles = (task: string) =>
+      page
+        .locator(".react-flow__node-card")
+        .filter({ has: page.getByRole("button", { name: task, exact: true }) });
+    await expect(page.getByText(/Prerequisite removed/)).toBeVisible();
+    await page.locator(".graphCanvas").scrollIntoViewIfNeeded();
+    await handles("Produce artwork")
+      .locator(".source")
+      .dragTo(handles("Approve artwork").locator(".target"));
+
+    await expect(page.getByText(/Prerequisite added/)).toBeVisible();
+    await page.getByText("Hide lifecycle").click();
+    await page.getByText("Save draft").click();
+    await page.getByText("Publish", { exact: true }).click();
+    await expect(page.getByText("published · v1")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath("blueprint.png") });
+    await page.getByText("Events", { exact: true }).click();
+    await page.getByText("New event", { exact: true }).click();
+    await page.getByLabel("Event name").fill("Launch");
+    await page.getByLabel("Event date").fill("2031-04-15");
+    await page.getByRole("textbox", { name: "Venue" }).fill("Hall");
+    await expect(page.getByText("2031-03-01")).toBeVisible();
+    await page.getByText("Save draft").click();
+    await sam.goto(`/${id}/work`);
+    await expect(sam.getByText("You're all caught up.")).toBeVisible();
+    await page.getByText("Activate event").click();
+    await expect(page.getByRole("button", { name: "Approve artwork", exact: true })).toBeDisabled();
+    await expect(sam.getByText("Produce artwork", { exact: true })).toBeVisible({ timeout: 8000 });
+    await expect(sam.getByText("Waiting for Produce artwork →")).toBeVisible();
+    const trigger = sam.getByRole("button", { name: "Produce artwork", exact: true });
+    const popup = sam.getByRole("dialog", { name: "Produce artwork" });
+    await trigger.click();
+    await expect(popup).toBeVisible();
+    await expect(sam).toHaveURL(`/${id}/work`);
+    await popup.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(trigger).toBeFocused();
+    await trigger.press("Enter");
+    await expect(popup).toBeVisible();
+    await sam.mouse.click(8, 8);
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await sam.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await sam.screenshot({ path: testInfo.outputPath("popup.png") });
+    await popup.getByRole("link", { name: "Show in project" }).click();
+    await expect(sam).toHaveURL(/events\/[^?]+\?task=/);
+    await expect(
+      sam.getByRole("dialog").getByRole("heading", { name: "Produce artwork" }),
+    ).toBeVisible();
+    await sam.getByText("Complete task", { exact: true }).click();
+    await expect(page.getByText("1 of 2 required tasks complete")).toBeVisible({ timeout: 8000 });
+    await page.getByRole("button", { name: "Approve artwork", exact: true }).click();
+    await expect(sam.getByText("2 of 2 required tasks complete")).toBeAttached({ timeout: 8000 });
+    await sam.getByRole("button", { name: "Add task" }).click();
+    await sam.getByLabel("Task title").fill("Check lighting rig");
+    await sam.getByRole("button", { name: "Assignees" }).click();
+    await sam.getByRole("checkbox", { name: "Sam Lee" }).check();
+    await sam.getByRole("checkbox", { name: "Lighting" }).check();
+    await sam.getByRole("button", { name: "Done", exact: true }).click();
+    await sam.getByRole("button", { name: "Create task" }).click();
+    await expect(sam.getByRole("dialog")).toHaveCount(0);
+    await sam.getByRole("link", { name: /My work/ }).click();
+    await expect(sam).toHaveURL(`/${id}/work`);
+    await sam
+      .locator(".taskRow .openWork")
+      .filter({ hasText: "Check lighting rig" })
+      .press("Enter");
+    await expect(sam.getByRole("dialog", { name: "Check lighting rig" })).toBeVisible();
+    await sam.getByText("Hand over task", { exact: true }).press("Enter");
+    await sam.getByLabel("New assignee").selectOption({ label: "Alex Morgan" });
+    await sam.getByText("Confirm handover").press("Enter");
+    await expect(sam.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("link", { name: /My work/ }).click();
+    // The role already grants access before the handover arrives. Opening early
+    // would intentionally pin the previous revision in the task editor.
+    const rig = page.locator(".taskRow").filter({ hasText: "Check lighting rig" });
+    await expect(rig).toHaveCount(1, { timeout: 8000 });
+    await expect(rig).toContainText("Lighting + Alex Morgan", { timeout: 8000 });
+    await rig.locator(".openWork").click();
+    await expect(page.getByRole("dialog").getByText(/assignment changed/)).toBeVisible({
+      timeout: 8000,
+    });
+    await page.getByText("Claim task", { exact: true }).click();
+    await expect(page.getByText("Release claim")).toBeVisible();
+    await page.getByLabel("Comment").fill("Rig diagram attached");
+    await page.getByLabel("Evidence link").fill("https://example.org/rig");
+    await page.getByLabel("Ping a member").selectOption({ label: "Sam Lee" });
+    await page.getByText("Post update").click();
+    await expect(page.getByText("View evidence ↗")).toBeVisible();
+    await sam.getByRole("link", { name: /My work/ }).click();
+    await expect(sam.getByText("Rig diagram attached")).toBeVisible({ timeout: 8000 });
+    await expect(sam.getByText(/Claimed by Alex Morgan/)).toBeVisible();
+    await sam.screenshot({ path: testInfo.outputPath("personal.png") });
+    await sam.getByText("Mark read").click();
+    await expect(sam.getByText("Mark read")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await page.goto(`/${id}/team`);
+
+    await page.getByLabel("Manage Sam Lee").click();
+    await page.getByLabel("Access").selectOption("admin");
+    await page.getByLabel("Production", { exact: true }).check();
+    await page.getByText("Save", { exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    const promoted = await (await sam.request.get("/api/v1/team", { headers })).json();
+    const member = promoted.members.find((m: { email: string }) => m.email === "sam@example.test");
+    expect(member.roles).toHaveLength(2);
+    expect(member.permission).toBe("admin");
+    expect((await sam.request.delete("/api/v1/team", { headers })).status()).toBe(403);
+    await page.getByLabel("Manage Sam Lee").click();
+    await page.getByLabel("Access").selectOption("remove");
+    await page.getByText("Save", { exact: true }).click();
+    await expect(page.getByLabel("Manage Sam Lee")).toHaveCount(0);
+    expect((await sam.request.get("/api/v1/team", { headers })).status()).toBe(403);
+  } finally {
+    await sam.close();
+    expect((await page.request.delete("/api/v1/team", { headers })).ok()).toBeTruthy();
+  }
+});
+
+test("connected blueprint cards preserve checkpoints and multiple prerequisites", async ({
+  page,
+}, info) => {
+  await login(page, "alex");
+  const origin = "http://127.0.0.1:5174";
+  const org = await (
+    await page.request.post("/api/v1/organisations", {
+      headers: { origin },
+      data: { name: `Editor ${randomUUID()}` },
+    })
+  ).json();
+  const headers = { origin, "x-organisation": org.id };
+  try {
+    await page.goto(`/${org.id}/blueprints`);
+    await page.getByText("New blueprint", { exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Blueprint editor" });
+    const click = (name: string) => editor.getByRole("button", { name, exact: true }).click();
+    const expanding = await editor
+      .locator(".stepSummary")
+      .first()
+      .evaluate(async (button) => {
+        (button as HTMLButtonElement).click();
+        await new Promise(requestAnimationFrame);
+        return button.nextElementSibling
+          ?.getAnimations()
+          .some((t) => t instanceof CSSTransition && t.transitionProperty === "grid-template-rows");
+      });
+    expect(expanding).toBe(true);
+    await page.mouse.click(5, 5);
+    await expect(editor).toHaveCount(0);
+    await page.getByText("New blueprint", { exact: true }).click();
+    await editor.getByLabel("Blueprint name").fill("Show launch");
+    await page.mouse.click(5, 5);
+    await page.getByRole("button", { name: "Keep editing" }).click();
+    await expect(editor.getByLabel("Blueprint name")).toHaveValue("Show launch");
+    await editor.getByText("+ Add field").click();
+    await editor.locator(".fieldRow[open]").getByLabel("Field label").fill("Ticket link");
+    await click("Add milestone");
+    await editor
+      .getByRole("textbox", { name: "Name", exact: true, disabled: false })
+      .fill("Doors open");
+    await editor.locator(".stepSummary").filter({ hasText: "Doors open" }).click();
+    await editor.getByText("Add checkpoint", { exact: true }).first().click();
+    await editor
+      .getByRole("textbox", { name: "Name", exact: true, disabled: false })
+      .fill("Final review");
+    await editor.locator(".stepSummary").filter({ hasText: "Final review" }).click();
+    await editor.locator(".step-checkpoint").getByText("Add task").click();
+    await editor
+      .getByRole("textbox", { name: "Name", exact: true, disabled: false })
+      .fill("Review assets");
+    await click("Prerequisites");
+    await expect(editor.getByRole("checkbox", { name: /Final review/ })).toBeDisabled();
+    const prerequisite = editor.getByRole("checkbox", { name: /Produce artwork/ });
+    const dependent = editor.getByRole("checkbox", { name: /Approve artwork/ });
+    await dependent.check();
+    await expect(prerequisite).toBeChecked();
+    await expect(prerequisite).toBeDisabled();
+    await dependent.uncheck();
+    await expect(prerequisite).not.toBeChecked();
+    await prerequisite.check();
+    await dependent.check();
+    await click("Done");
+    await editor.locator(".stepSummary").filter({ hasText: "Review assets" }).click();
+    await editor.locator(".step-milestone").last().getByText("Add task", { exact: true }).click();
+    await editor
+      .getByRole("textbox", { name: "Name", exact: true, disabled: false })
+      .fill("Open entrance");
+    await click("Save draft");
+    await expect(editor).toHaveCount(0);
+    await page.reload();
+    const overview = page.locator(".planGrid article").filter({ hasText: "Show launch" });
+    await expect(overview.locator("h2,h3")).toHaveText(["Show launch", "Fields", "Workflow"]);
+    await expect(
+      overview.getByRole("table", { name: "Fields" }).getByText("Ticket link"),
+    ).toBeVisible();
+    await expect(overview.locator(".workflowStage strong")).toHaveText([
+      "Conception",
+      "Delivery",
+      "Closure",
+    ]);
+    await expect(
+      overview.locator(".step-milestone .step-checkpoint .stepSummary strong").first(),
+    ).toHaveText("Final review");
+    await expect(overview.locator(".workflowSteps > .stepCard > .stepSummary strong")).toHaveText([
+      "Announcement ready",
+      "Doors open",
+    ]);
+    await page.screenshot({ path: info.outputPath("overview.png"), fullPage: true });
+    await overview.locator(".step-checkpoint .step-task .stepSummary").press("Enter");
+    await overview
+      .locator(".stepFacts")
+      .getByRole("button", { name: "Produce artwork", exact: true })
+      .click();
+    await expect(overview.locator(".stepFacts").first()).toBeFocused();
+    await expect(overview.locator("input,select")).toHaveCount(0);
+    await overview.getByText("Show lifecycle").click();
+    await expect(overview.locator(".flowNode").first()).toBeVisible();
+    await overview.getByText("Full workflow", { exact: true }).click();
+    await expect(overview.locator(".flowGroup.checkpoint")).toHaveCount(1);
+    await expect
+      .poll(() =>
+        overview.evaluate((el) => {
+          const bounds = (selector: string) => el.querySelector(selector)?.getBoundingClientRect();
+          const boxes = [
+            bounds(".flowGroup.milestone"),
+            bounds(".flowGroup.checkpoint"),
+            bounds('[aria-label="Review assets"].flowNode'),
+          ];
+          return boxes.slice(1).every((child, i) => {
+            const parent = boxes[i];
+            return (
+              child &&
+              parent &&
+              child.left > parent.left &&
+              child.right < parent.right &&
+              child.top > parent.top &&
+              child.bottom < parent.bottom
+            );
+          });
+        }),
+      )
+      .toBe(true);
+    await overview.locator(".graphCanvas").screenshot({ path: info.outputPath("nested.png") });
+    await page.setViewportSize({ width: 390, height: 850 });
+    await expect(overview.locator(".flowGroup.checkpoint .react-flow__handle-top")).toHaveCount(1);
+    await overview
+      .locator(".graphCanvas")
+      .screenshot({ path: info.outputPath("nested-mobile.png") });
+    await overview.getByText("Hide lifecycle").click();
+    await page.setViewportSize({ width: 390, height: 850 });
+    await page.screenshot({ path: info.outputPath("overview-mobile.png"), fullPage: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    await page.getByText("Edit draft", { exact: true }).click();
+    await editor.locator("summary").filter({ hasText: "Ticket link" }).click();
+    await expect(editor.locator(".fieldRow[open]").getByLabel("Field label")).toHaveValue(
+      "Ticket link",
+    );
+    await expect(editor.locator(".workflowSteps > .stepCard > .stepSummary strong")).toHaveText([
+      "Announcement ready",
+      "Doors open",
+    ]);
+    await expect(editor.locator(".workflowStage strong")).toHaveText([
+      "Conception",
+      "Delivery",
+      "Closure",
+    ]);
+    const review = editor.locator(".step-milestone .step-checkpoint .step-task");
+    await expect(review).toContainText("2 prerequisites");
+    await page.setViewportSize({ width: 390, height: 850 });
+    await review.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("checkpoint.png") });
+    await review.locator(".stepSummary").press("Enter");
+    await click("Prerequisites");
+    await expect(editor.locator(".prereqOptions input:checked")).toHaveCount(2);
+    await editor.locator(".prereqMenu").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: info.outputPath("dropdown.png") });
+    expect(await editor.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await click("Done");
+    await editor.getByText("+ Add field").click();
+    await page.mouse.click(4, 4);
+    await page.getByRole("button", { name: "Discard changes" }).click();
+    await expect(editor).toHaveCount(0);
+  } finally {
+    expect((await page.request.delete("/api/v1/team", { headers })).ok()).toBeTruthy();
+  }
+});
+
+test("field defaults, task settings, signed offsets and drag order survive publication", async ({
+  page,
+}) => {
+  await login(page, "alex");
+  const origin = "http://127.0.0.1:5174";
+  const org = (
+    await (
+      await page.request.post("/api/v1/organisations", {
+        headers: { origin },
+        data: { name: `Editor ${randomUUID()}` },
+      })
+    ).json()
+  ).id;
+  const headers = { origin, "x-organisation": org };
+  try {
+    await page.goto(`/${org}/blueprints`);
+    await page.getByText("New blueprint", { exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Blueprint editor" });
+    await editor.getByLabel("Blueprint name").fill("Launch");
+    await expect(editor.locator(".fixedField")).toHaveCount(6);
+    await expect(editor.locator(".fixedField input, .fixedField button")).toHaveCount(0);
+    await editor.getByText("+ Add field").click();
+    const location = editor.locator(".fieldRow[open]");
+    await location.getByLabel("Field label").fill("Location");
+    await location.getByLabel("Default value").fill("Studio");
+    const summary = (name: string) => editor.locator(".stepSummary").filter({ hasText: name });
+    await summary("Produce artwork").click();
+    const task = editor.locator(".step-task").filter({ hasText: "Produce artwork" });
+    await task.getByLabel("Description").fill("Use approved wordmark");
+    const offset = task.getByLabel(/Offset/);
+    await offset.clear();
+    await expect(offset).toHaveValue("");
+    await offset.pressSequentially("-14");
+    await expect(offset).toHaveValue("-14");
+    await task.getByRole("button", { name: "Assignees" }).click();
+    await task.getByRole("checkbox", { name: "Alex Morgan" }).check();
+    await task.getByRole("button", { name: "Done", exact: true }).click();
+    await summary("Produce artwork").click();
+    await editor
+      .getByRole("button", { name: "Move Approve artwork" })
+      .dragTo(summary("Produce artwork"));
+    await expect(editor.locator(".step-task .stepSummary strong")).toHaveText([
+      "Approve artwork",
+      "Produce artwork",
+    ]);
+    await editor.getByText("Add event task").click();
+    await summary("Approve artwork").click();
+    const approve = editor
+      .locator(".step-task")
+      .filter({ has: page.locator(".stepInfo strong", { hasText: "Approve artwork" }) });
+    await approve.getByRole("button", { name: "Prerequisites" }).click();
+    await expect(approve.locator(".prereqOptions")).not.toContainText("Untitled");
+    await expect(approve.getByRole("checkbox", { name: /Produce artwork/ })).toBeChecked();
+    await approve.getByRole("button", { name: "Done", exact: true }).click();
+    await editor
+      .locator(".workflowSteps > .step-task")
+      .getByRole("textbox", { name: "Name", exact: true })
+      .fill("Follow up");
+    await editor.getByText("Save draft").click();
+    await page.getByText("Publish", { exact: true }).click();
+    await expect(page.getByText("published · v1")).toBeVisible();
+    await page.getByRole("link", { name: "Events", exact: true }).click();
+    await page.getByText("New event", { exact: true }).click();
+    await expect(page.getByLabel("Location")).toHaveValue("Studio");
+    await page.getByLabel("Event name").fill("Sound");
+    await page.getByLabel("Event date").fill("2032-01-15");
+    await page.getByText("Save draft").click();
+    await expect(page.getByText("Activate event")).toBeVisible();
+    const life = (await (await page.request.get("/api/v1/demo/events", { headers })).json())[0]
+      .lifecycle;
+    expect(life.nodes[1]).toMatchObject({
+      title: "Approve artwork",
+      needs: [2],
+      owner: "Unassigned",
+    });
+    expect(life.nodes[2]).toMatchObject({
+      description: "Use approved wordmark",
+      offset: -14,
+      owner: "Alex Morgan",
+    });
+  } finally {
+    await page.request.delete("/api/v1/team", { headers });
+  }
+});
+
+test("sidebar profile and private picture persist across sign-in", async ({
+  page,
+  browser,
+}, info) => {
+  await login(page, "alex");
+  const menu = page.getByRole("button", { name: /Account menu/ });
+  await menu.click();
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await menu.click();
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await page.getByLabel("Username").fill("alex.m");
+  await page.getByLabel("Contact email").fill("contact@example.test");
+  await page.getByRole("textbox", { name: "Details", exact: true }).fill("Producer");
+  await page
+    .getByLabel("Profile picture")
+    .setInputFiles({ name: "avatar.png", mimeType: "image/png", buffer: await page.screenshot() });
+  await expect(page.locator(".photoInput img")).toBeVisible();
+  await page.getByText("Save changes").click();
+  await expect(page.getByText("Profile saved")).toBeVisible();
+  const image = await menu.locator("img").getAttribute("src");
+  expect(image).toBeTruthy();
+  const other = await browser.newPage();
+  try {
+    await login(other, "sam");
+    expect((await other.request.get(image ?? "")).status()).toBe(404);
+  } finally {
+    await other.close();
+  }
+  await menu.click();
+  await page.getByText("Sign out", { exact: true }).click();
+  await expect(page.getByText("Welcome back")).toBeVisible();
+  await page.context().clearCookies();
+  await login(page, "alex");
+  await menu.click();
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await expect(page.getByLabel("Username")).toHaveValue("alex.m");
+  await expect(page.getByLabel("Contact email")).toHaveValue("contact@example.test");
+  await expect(page.getByRole("textbox", { name: "Details", exact: true })).toHaveValue("Producer");
+  await expect(menu.locator("img")).toHaveAttribute("src", image ?? "");
+  await page.screenshot({ path: info.outputPath("profile.png") });
+  await page.getByText("Remove", { exact: true }).click();
+  await page.getByLabel("Contact email").fill("alex@example.test");
+  await page.getByText("Save changes").click();
+  await expect(page.getByText("Profile saved")).toBeVisible();
+  await expect(menu.locator("img")).toHaveCount(0);
+});

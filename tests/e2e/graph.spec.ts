@@ -1,0 +1,118 @@
+import { expect, test } from "@playwright/test";
+import type { Graph } from "../../packages/workflow/src/graph";
+
+test("150 work items, cross-role dependencies and keyboard changes", async ({ page }, info) => {
+  test.setTimeout(60000);
+  page.setDefaultTimeout(7000);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Sign in" }).click();
+  await page.locator("#username").fill("alex");
+  await page.locator("#password").fill("local-demo-only");
+  await page.locator("#kc-login").click();
+  await page.waitForURL("http://127.0.0.1:5174/");
+  const headers = { origin: "http://127.0.0.1:5174", "x-organisation": "" };
+  async function api(path: string, data?: unknown, method = data ? "POST" : "GET", expected = 200) {
+    const res = await page.request.fetch(`/api/v1/${path}`, { method, headers, data });
+    expect(res.status(), await res.text()).toBe(expected);
+    return res.json();
+  }
+  const org = (await api("organisations", { name: "Lifecycle test" })).id;
+  headers["x-organisation"] = org;
+  try {
+    for (const name of ["Design", "Production"])
+      await api("team/roles", { name, parent: null, id: null });
+    const { roles } = await api("team");
+    const steps = Array.from({ length: 150 }, (_, i) => ({
+      kind: i % 10 ? "task" : "milestone",
+      title: `Work ${i}`,
+      role: roles[i % 2].id,
+      parent: i % 10 ? i - (i % 10) : null,
+      offset: i - 160,
+      needs: i % 10 > 1 ? [i - 1] : [],
+      anchor: i % 10 === 3 ? i - 1 : "start",
+    }));
+    const version = (await api("workflow/blueprints", { base: null, name: "Large show", steps }))
+      .id;
+    const blueprint = (await api("workflow/blueprints"))[0];
+    const plan = await api(`workflow/blueprints/${blueprint.blueprint}/graph?version=${version}`);
+    expect(plan.nodes).toHaveLength(153);
+    await api("workflow/status", { id: version, action: "publish" });
+    const event = (
+      await api(
+        "demo/events",
+        {
+          name: "Large show",
+          venue: "Hall",
+          day: "2032-01-20",
+          organisation: org,
+          version,
+          cover: 2,
+        },
+        "POST",
+        201,
+      )
+    ).id;
+    await api(`demo/events/${event}/activate`, {});
+    const path = `workflow/events/${event}`;
+    const graph: Graph = await api(`${path}/graph`);
+    const [goal, first, second] = graph.nodes;
+    expect(graph.nodes).toHaveLength(153);
+    expect(new Set(graph.edges.map((e) => e.kind)).size).toBe(5);
+    expect((await api(`${path}/graph/tasks/${first.id}`)).impact).toContain(goal.id);
+    const edge = { revision: graph.revision, source: second.id, target: first.id };
+    await api(`${path}/graph/validate`, edge, "POST", 400);
+    await api(`${path}/graph/validate`, { ...edge, source: graph.nodes[12].id });
+    async function checkLifecycleLinks() {
+      await expect(
+        page.locator(
+          '.graphUI option[value="completion"], .graphHint span:has-text("Completion"), .graphCanvas .react-flow__edge-path[style*=dasharray]',
+        ),
+      ).toHaveCount(0);
+    }
+    await page.goto(`/${org}/events/${event}?view=Lifecycle`);
+    await expect(page.locator(".flowNode")).toHaveCount(18);
+    await page.getByRole("button", { name: "Expand Work 0", exact: true }).click();
+    await expect(page.locator(".flowNode")).toHaveCount(27);
+    await checkLifecycleLinks();
+    const started = performance.now();
+    await page.getByRole("button", { name: "Full workflow" }).click();
+    await expect(page.locator(".flowNode")).toHaveCount(153, { timeout: 12000 });
+    await checkLifecycleLinks();
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+    );
+    console.log(
+      info.project.name,
+      "150 work items, full graph (ms)",
+      Math.round(performance.now() - started),
+    );
+    await page.getByRole("button", { name: "Role lanes" }).click();
+    await expect(page.locator(".lane")).toHaveCount(3, { timeout: 12000 });
+    await checkLifecycleLinks();
+    await page.getByRole("button", { name: "Work 1", exact: true }).press("Enter");
+    await expect(page.locator(".related")).toContainText(["Downstream impact"]);
+    await page.screenshot({ path: info.outputPath("lanes.png") });
+    await page.setViewportSize({ width: 390, height: 840 });
+    await page.getByRole("button", { name: "List", exact: true }).press("Enter");
+    await page.getByLabel("Search workflow").fill("Work 11");
+    await checkLifecycleLinks();
+    await page.locator(".graphList button").first().press("Enter");
+    await page.getByLabel("New prerequisite").selectOption({ label: "Work 2 · Design" });
+    await page.getByRole("button", { name: "Add prerequisite" }).press("Enter");
+    await expect(page.getByRole("button", { name: "Remove Work 2", exact: true })).toBeVisible();
+    await expect(page.locator(".graphList button").first()).toContainText("After Work 2");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      390,
+    );
+    await page.getByRole("button", { name: "Tasks", exact: true }).click();
+    await page.getByPlaceholder("Search tasks").fill("Work 11");
+    await expect(page.locator(".workRow").first()).toContainText("Waiting for Work 2");
+    const updated = await api(`${path}/graph`);
+    const edit = { source: second.id, target: graph.nodes[11].id, revision: updated.revision };
+    await api(`${path}/dependencies`, { ...edit, revision: graph.revision }, "DELETE", 409);
+    await api(`${path}/dependencies`, edit, "DELETE");
+    expect((await api(`${path}/graph/tasks/${edit.target}`)).predecessors).toEqual([]);
+  } finally {
+    await api("team", undefined, "DELETE");
+  }
+});
