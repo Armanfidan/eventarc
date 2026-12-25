@@ -1,9 +1,12 @@
 .plans dialog.graphEditor {
   width: min(1180px, 96vw);
 }
-.graphUI {
+.graphSlot {
   min-width: 0;
   margin: 12px 0;
+}
+.graphUI {
+  min-width: 0;
   font-size: 14px;
   color: #25283b;
   overflow-wrap: anywhere;
@@ -77,16 +80,14 @@
 }
 .graphTools span,
 .graphHint,
-.inspect small,
-.graphList small {
+.inspect small {
   color: #676d84;
   font-size: 12px;
 }
 .graphTools span {
   margin-left: auto;
 }
-.graphCanvas,
-.graphList {
+.graphCanvas {
   height: clamp(390px, 57vh, 680px);
   border-radius: 14px;
   border: 1px solid #dfe3ed;
@@ -267,29 +268,59 @@
 .graphEdit button:disabled {
   opacity: 0.5;
 }
-.graphList {
-  overflow: auto;
+.graphActions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.graphUI .graphExpand {
+  width: 37px;
+  height: 37px;
+  justify-content: center;
+  border: 1px solid #dedfea;
   background: white;
+  border-radius: 9px;
+  color: #535b71;
 }
-.graphList button {
-  padding: 14px;
-  width: 100%;
-  text-align: left;
-  border-bottom: 1px solid var(--line);
-  justify-content: space-between;
-}
-.graphList button[aria-pressed="true"],
-.graphList button:hover {
-  background: #f3f3ff;
+.graphUI .graphExpand:hover {
   color: var(--blue);
+  background: #f2f3ff;
 }
-.graphList small:not(:empty) {
+.graphUI:popover-open {
+  position: fixed;
+  inset: 0;
   width: 100%;
+  height: 100dvh;
+  margin: 0;
+  border: 0;
+  padding: clamp(12px, 2vw, 28px);
+  background: white;
+  transform-origin: 0 0;
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+.graphUI:popover-open .graphPanel {
+  flex: 1;
+  min-height: 210px;
+}
+.graphUI:popover-open .graphCanvas {
+  height: 100%;
+}
+.graphUI:popover-open .inspect {
+  flex: none;
+  max-height: 28dvh;
+}
+.graphUI:popover-open .graphTop,
+.graphUI:popover-open .graphTools,
+.graphUI:popover-open .graphHint {
+  flex: none;
 }
 @media (max-width: 650px) {
   .graphModes {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     width: 100%;
   }
   .graphModes button {
@@ -308,8 +339,14 @@
   .graphCanvas {
     height: 405px;
   }
-  .graphTop select {
+  .graphModes svg.lucide {
+    display: none;
+  }
+  .graphActions {
     width: 100%;
+  }
+  .graphActions select {
+    flex: 1;
   }
   .graphTools span {
     width: 100%;

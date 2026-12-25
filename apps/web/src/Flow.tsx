@@ -11,12 +11,13 @@ import {
 } from "@xyflow/react";
 import { reducedMotion, useTabSlide } from "./motion";
 import "@xyflow/react/dist/style.css";
-import { ChevronRight, Layers, List, Map as MapIcon } from "lucide-react";
+import { ChevronRight, Layers, Maximize2, Minimize2, Map as MapIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Relation, trace, type Vertex } from "../../../packages/workflow/src/graph";
 import { prerequisiteOption } from "./prerequisiteOption";
 import type { GraphProps } from "./GraphPanel";
 import { arrange, H, type Layout, visible, W } from "./graphLayout";
+import { useGraphExpansion } from "./useGraphExpansion";
 import "./graph.css";
 
 const colors: Record<Exclude<Relation, "completion">, string> = {
@@ -72,7 +73,7 @@ function Band({ data }: { data: { label: string } }) {
   return <strong>{data.label}</strong>;
 }
 const types = { card: Card, band: Band };
-const modes = ["Milestones", "Full workflow", "Role lanes", "List"];
+const modes = ["Milestones", "Full workflow", "Role lanes"];
 const format = (n: Vertex, zone?: string) =>
   n.due
     ? new Date(n.due).toLocaleDateString("en-GB", {
@@ -94,6 +95,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     [message, tell] = useState(""),
     [source, setSource] = useState("");
   const panel = useTabSlide(mode);
+  const view = useGraphExpansion();
   const inspector = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const api = useRef<ReactFlowInstance | null>(null);
@@ -114,7 +116,6 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     .map((e) => e.source);
   const editing = !!edit && relation === "workflow" && !busy;
   useEffect(() => {
-    if (mode === 3) return;
     let active = true;
     fail(false);
     if (nodes.length)
@@ -135,8 +136,8 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     };
   }, [nodes, edges, mode, graph.edges, full]);
   function frameGraph(instance: ReactFlowInstance, scene: Layout) {
-    const bounds = canvas.current?.getBoundingClientRect();
-    if (!bounds || !scene.positions.size) return;
+    const canvasWidth = view.canvasWidth.current ?? canvas.current?.clientWidth;
+    if (!canvasWidth || !scene.positions.size) return;
     const points = [...scene.positions.values()];
     const left = Math.min(...points.map((p) => p.x)),
       right = Math.max(
@@ -145,21 +146,21 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     const top = Math.min(...points.map((p) => p.y));
     // Keep the first step visible in wide, parallel workflows. Pan down for later stages.
     const width = scene.boundaries?.[0].width ?? right - left;
-    const zoom = Math.min(1, Math.max(0.5, (bounds.width - 32) / width));
+    const zoom = Math.min(1, Math.max(0.5, (canvasWidth - 32) / width));
     const first = nodes.find((n) => n.kind !== "anchor");
     const focus =
       mode === 0 && first
         ? scene.positions.get(first.id)
         : scene.positions.get(`${graph.id}:conception`);
-    let x = (bounds.width - (right - left) * zoom) / 2 - left * zoom;
-    if (focus && (right - left) * zoom > bounds.width)
+    let x = (canvasWidth - (right - left) * zoom) / 2 - left * zoom;
+    if (focus && (right - left) * zoom > canvasWidth)
       x = Math.min(
         16 - left * zoom,
-        Math.max(bounds.width - 16 - right * zoom, bounds.width / 2 - (focus.x + W / 2) * zoom),
+        Math.max(canvasWidth - 16 - right * zoom, canvasWidth / 2 - (focus.x + W / 2) * zoom),
       );
     let y = 24 - top * zoom;
     if (mode === 2) {
-      x = Math.max(12, (bounds.width - width * zoom) / 2);
+      x = Math.max(12, (canvasWidth - width * zoom) / 2);
       y = 12;
     }
     instance.setViewport({ x, y, zoom });
@@ -170,7 +171,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       if (api.current) frameGraph(api.current, layout);
     });
     return () => cancelAnimationFrame(frame);
-  }, [layout]);
+  }, [layout, view.expanded]);
   function choose(id: string) {
     if (id) requestAnimationFrame(() => inspector.current?.scrollIntoView({ block: "nearest" }));
     select(id);
@@ -184,7 +185,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       setSearch("");
       setFilter("");
       if (mode === 0) setMode(1);
-    } else if (mode !== 3)
+    } else
       api.current?.fitView({ nodes: [{ id }], duration: reducedMotion() ? 0 : 280, maxZoom: 1 });
   }
   async function change(from: string, to: string, remove = false) {
@@ -305,234 +306,231 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     );
   }
   return (
-    <div className="graphUI">
-      <div className="graphTop">
-        <div className="graphModes">
-          {modes.map((m, i) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={mode === i}
-              onClick={() => {
-                setMode(i);
+    <div className="graphSlot" ref={view.slot}>
+      <div className="graphUI" ref={view.panel}>
+        <div className="graphTop">
+          <div className="graphModes">
+            {modes.map((m, i) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === i}
+                onClick={() => {
+                  setMode(i);
+                  choose("");
+                }}
+              >
+                {i === 0 ? <Layers /> : i === 2 ? <MapIcon /> : null}
+                {m}
+              </button>
+            ))}
+          </div>
+          <div className="graphActions">
+            <select
+              aria-label="Lifecycle range"
+              value={full ? "full" : "pre"}
+              onChange={(e) => {
+                setFull(e.target.value === "full");
                 choose("");
               }}
             >
-              {i === 0 ? <Layers /> : i === 2 ? <MapIcon /> : i === 3 ? <List /> : null}
-              {m}
+              <option value="full">Full lifecycle</option>
+              <option value="pre">Before event</option>
+            </select>
+            <button
+              ref={view.button}
+              type="button"
+              className="graphExpand"
+              onClick={view.toggle}
+              aria-label={view.expanded ? "Restore lifecycle" : "Expand lifecycle"}
+              title={view.expanded ? "Restore lifecycle (Esc)" : "Expand lifecycle"}
+            >
+              {view.expanded ? <Minimize2 /> : <Maximize2 />}
             </button>
-          ))}
+          </div>
         </div>
-        <select
-          aria-label="Lifecycle range"
-          value={full ? "full" : "pre"}
-          onChange={(e) => {
-            setFull(e.target.value === "full");
-            choose("");
-          }}
-        >
-          <option value="full">Full lifecycle</option>
-          <option value="pre">Before event</option>
-        </select>
-      </div>
-      <div className="graphTools">
-        <input
-          aria-label="Search workflow"
-          onKeyDown={(e) => {
-            if (e.key === "Enter") e.preventDefault();
-          }}
-          placeholder="Find work or owner"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            choose("");
-          }}
-        />
-        <select
-          aria-label="Graph status"
-          value={filter}
-          onChange={(e) => {
-            setFilter(e.target.value);
-            choose("");
-          }}
-        >
-          <option value="">All statuses</option>
-          {[...new Set(graph.nodes.flatMap((n) => n.flags))].map((f) => (
-            <option key={f}>{f}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Relationships"
-          value={relation}
-          onChange={(e) => setRelation(e.target.value)}
-        >
-          <option value="workflow">Workflow links</option>
-          {Object.entries(labels)
-            .filter(([k]) => k !== "stage")
-            .map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
+        <div className="graphTools">
+          <input
+            aria-label="Search workflow"
+            onKeyDown={(e) => {
+              if (e.key === "Enter") e.preventDefault();
+            }}
+            placeholder="Find work or owner"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              choose("");
+            }}
+          />
+          <select
+            aria-label="Graph status"
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              choose("");
+            }}
+          >
+            <option value="">All statuses</option>
+            {[...new Set(graph.nodes.flatMap((n) => n.flags))].map((f) => (
+              <option key={f}>{f}</option>
             ))}
-        </select>
-        <span>
-          {nodes.filter((n) => n.kind !== "anchor").length} of {graph.nodes.length - 3} items
-        </span>
-      </div>
-      <div ref={panel}>
-        {!nodes.length ? (
-          <p>No matching work.</p>
-        ) : mode === 3 || failed ? (
-          <div className="graphList">
-            {failed && <p>Layout unavailable. Use the list to inspect and edit work.</p>}
-            {nodes.map((n) => (
-              <button
-                type="button"
-                key={n.id}
-                onClick={() => choose(n.id)}
-                aria-pressed={n.id === selected}
-              >
-                <strong>{n.title}</strong>
-                <span>
-                  {n.owner} · {n.flags.join(" · ")}
-                </span>
-                <small>
-                  {graph.edges
-                    .filter((e) => e.target === n.id && e.kind === "requires")
-                    .map((e) => `After ${byId.get(e.source)?.title}`)
-                    .join(", ")}
-                </small>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <div ref={canvas} className="graphCanvas">
-            {layout ? (
-              <ReactFlow
-                nodes={cards}
-                edges={lines}
-                nodeTypes={types}
-                nodesDraggable={false}
-                nodesFocusable={false}
-                edgesFocusable={false}
-                elementsSelectable={false}
-                deleteKeyCode={null}
-                minZoom={0.015}
-                maxZoom={1.8}
-                onInit={(instance) => {
-                  api.current = instance;
-                  frameGraph(instance, layout);
-                }}
-                onConnect={(c) => {
-                  if (editing) change(c.source, c.target);
-                }}
-                onPaneClick={() => choose("")}
-              >
-                <Background gap={18} color="#cad1e1" />
-                <Controls showInteractive={false} />
-              </ReactFlow>
-            ) : (
-              <p>Arranging workflow…</p>
-            )}
-          </div>
-        )}
-      </div>
-      <div className="graphHint">
-        {relation === "workflow" && (
-          <>
-            <span>━ Prerequisite</span>
-            {mode === 2 ? (
-              <span className="boundaryKey">Stage boundary</span>
-            ) : (
-              <span style={{ color: colors.stage }}>━ Stage</span>
-            )}
-          </>
-        )}
-        {editing && mode !== 3
-          ? "Drag between handles to add a prerequisite, or select an item."
-          : "Select an item to trace its impact."}
-      </div>
-      {current && (
-        <div className="inspect" ref={inspector}>
-          <div className="inspectHead">
-            <div>
-              <small>
-                {current.kind} · {current.flags.join(" · ")}
-              </small>
-              <h3>{current.title}</h3>
-              {current.owner} {current.due && ` · ${format(current, zone)}`}{" "}
-              {current.rule && ` · ${current.rule}`}
-            </div>
-            {current.kind !== "anchor" && (
-              <button type="button" className="inspectOpen" onClick={() => pick(current.id)}>
-                {template ? "Edit item" : "Open details"}
-              </button>
-            )}
-            <button type="button" onClick={() => choose("")}>
-              Deselect
-            </button>
-          </div>
-          {relation !== "workflow" &&
-            related(
-              "Incoming links",
-              graph.edges
-                .filter((e) => e.kind === relation && e.target === selected)
-                .map((e) => e.source),
-            )}
-          {related("Predecessors", links.predecessors)}
-          {related("Downstream impact", links.impact)}
-          {current.editable && edit && (
-            <div className="graphEdit">
-              {needs.map((id) => (
-                <button
-                  type="button"
-                  disabled={busy}
-                  key={id}
-                  onClick={() => change(id, current.id, true)}
-                >
-                  Remove {byId.get(id)?.title}
-                </button>
+          </select>
+          <select
+            aria-label="Relationships"
+            value={relation}
+            onChange={(e) => setRelation(e.target.value)}
+          >
+            <option value="workflow">Workflow links</option>
+            {Object.entries(labels)
+              .filter(([k]) => k !== "stage")
+              .map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
               ))}
-              <select
-                aria-label="New prerequisite"
-                value={source}
-                onChange={(e) => setSource(e.target.value)}
-              >
-                <option value="">Choose prerequisite</option>
-                {graph.nodes
-                  .filter(
-                    (n) =>
-                      n.kind !== "anchor" &&
-                      (!template || n.editable) &&
-                      n !== current &&
-                      prerequisiteOption(
-                        current.kind,
-                        parents.get(current.id),
-                        n.kind,
-                        parents.get(n.id),
-                        n.id,
-                        (id) => byId.get(id)?.kind,
-                      ) &&
-                      !needs.includes(n.id),
-                  )
-                  .map((n) => (
-                    <option key={n.id} value={n.id}>
-                      {n.title} · {n.owner}
-                    </option>
-                  ))}
-              </select>
-              <button
-                type="button"
-                disabled={!source || busy}
-                onClick={() => change(source, current.id)}
-              >
-                Add prerequisite
-              </button>
+          </select>
+          <span>
+            {nodes.filter((n) => n.kind !== "anchor").length} of {graph.nodes.length - 3} items
+          </span>
+        </div>
+        <div ref={panel} className="graphPanel">
+          {!nodes.length ? (
+            <p>No matching work.</p>
+          ) : failed ? (
+            <p role="alert">Layout unavailable. Try another lifecycle view.</p>
+          ) : (
+            <div ref={canvas} className="graphCanvas">
+              {layout ? (
+                <ReactFlow
+                  nodes={cards}
+                  edges={lines}
+                  nodeTypes={types}
+                  nodesDraggable={false}
+                  nodesFocusable={false}
+                  edgesFocusable={false}
+                  elementsSelectable={false}
+                  deleteKeyCode={null}
+                  minZoom={0.015}
+                  maxZoom={1.8}
+                  onInit={(instance) => {
+                    api.current = instance;
+                    frameGraph(instance, layout);
+                  }}
+                  onConnect={(c) => {
+                    if (editing) change(c.source, c.target);
+                  }}
+                  onPaneClick={() => choose("")}
+                >
+                  <Background gap={18} color="#cad1e1" />
+                  <Controls showInteractive={false} />
+                </ReactFlow>
+              ) : (
+                <p>Arranging workflow…</p>
+              )}
             </div>
           )}
-          {message && <p role="status">{message}</p>}
         </div>
-      )}
+        <div className="graphHint">
+          {relation === "workflow" && (
+            <>
+              <span>━ Prerequisite</span>
+              {mode === 2 ? (
+                <span className="boundaryKey">Stage boundary</span>
+              ) : (
+                <span style={{ color: colors.stage }}>━ Stage</span>
+              )}
+            </>
+          )}
+          {editing
+            ? "Drag between handles to add a prerequisite, or select an item."
+            : "Select an item to trace its impact."}
+        </div>
+        {current && (
+          <div className="inspect" ref={inspector}>
+            <div className="inspectHead">
+              <div>
+                <small>
+                  {current.kind} · {current.flags.join(" · ")}
+                </small>
+                <h3>{current.title}</h3>
+                {current.owner} {current.due && ` · ${format(current, zone)}`}{" "}
+                {current.rule && ` · ${current.rule}`}
+              </div>
+              {current.kind !== "anchor" && (
+                <button
+                  type="button"
+                  className="inspectOpen"
+                  onClick={() => view.restore(() => pick(current.id))}
+                >
+                  {template ? "Edit item" : "Open details"}
+                </button>
+              )}
+              <button type="button" onClick={() => choose("")}>
+                Deselect
+              </button>
+            </div>
+            {relation !== "workflow" &&
+              related(
+                "Incoming links",
+                graph.edges
+                  .filter((e) => e.kind === relation && e.target === selected)
+                  .map((e) => e.source),
+              )}
+            {related("Predecessors", links.predecessors)}
+            {related("Downstream impact", links.impact)}
+            {current.editable && edit && (
+              <div className="graphEdit">
+                {needs.map((id) => (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    key={id}
+                    onClick={() => change(id, current.id, true)}
+                  >
+                    Remove {byId.get(id)?.title}
+                  </button>
+                ))}
+                <select
+                  aria-label="New prerequisite"
+                  value={source}
+                  onChange={(e) => setSource(e.target.value)}
+                >
+                  <option value="">Choose prerequisite</option>
+                  {graph.nodes
+                    .filter(
+                      (n) =>
+                        n.kind !== "anchor" &&
+                        (!template || n.editable) &&
+                        n !== current &&
+                        prerequisiteOption(
+                          current.kind,
+                          parents.get(current.id),
+                          n.kind,
+                          parents.get(n.id),
+                          n.id,
+                          (id) => byId.get(id)?.kind,
+                        ) &&
+                        !needs.includes(n.id),
+                    )
+                    .map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.title} · {n.owner}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="button"
+                  disabled={!source || busy}
+                  onClick={() => change(source, current.id)}
+                >
+                  Add prerequisite
+                </button>
+              </div>
+            )}
+            {message && <p role="status">{message}</p>}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

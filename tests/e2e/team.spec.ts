@@ -135,6 +135,11 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect(page.locator(".flowNode")).toHaveCount(4);
     await page.getByRole("button", { name: "Full workflow" }).click();
     await expect(page.locator(".flowNode")).toHaveCount(6);
+    await editor.getByRole("button", { name: "Expand lifecycle" }).click();
+    await expect(editor.locator(".graphUI:popover-open")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(editor.locator(".graphUI:popover-open")).toHaveCount(0);
+    await expect(editor).toBeVisible();
     await expect(editor.locator(".react-flow__edge-path[style*=dasharray]")).toHaveCount(0);
     await expect(editor.getByText("Required for", { exact: true })).toHaveCount(0);
     await page.getByRole("button", { name: "Approve artwork", exact: true }).press("Enter");

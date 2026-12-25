@@ -137,17 +137,19 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
     await expect(page.locator(".flowNode")).toHaveCount(140);
     await page.getByLabel("Lifecycle range").selectOption("full");
     await page.setViewportSize({ width: 390, height: 840 });
-    await page.getByRole("button", { name: "List", exact: true }).press("Enter");
+    await expect(page.getByRole("button", { name: "List", exact: true })).toHaveCount(0);
     await page.getByLabel("Search workflow").fill("Work 11");
     await checkLifecycleLinks();
-    await page.locator(".graphList button").first().press("Enter");
+    await page.getByRole("button", { name: "Work 11", exact: true }).press("Enter");
     await expect(
       page.getByLabel("New prerequisite").locator(`option[value="${second.id}"]`),
     ).toHaveCount(0);
     await page.getByLabel("New prerequisite").selectOption(goal.id);
     await page.getByRole("button", { name: "Add prerequisite" }).press("Enter");
     await expect(page.getByRole("button", { name: "Remove Work 0", exact: true })).toBeVisible();
-    await expect(page.locator(".graphList button").first()).toContainText("After Work 0");
+    await expect(page.locator(".related").filter({ hasText: "Predecessors" })).toContainText(
+      "Work 0",
+    );
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       390,
     );

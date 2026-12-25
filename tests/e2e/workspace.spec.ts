@@ -57,9 +57,29 @@ for (const width of [1360, 390]) {
       await expect(page.getByRole("button", { name: "End", exact: true })).toHaveCount(0);
       await page.getByLabel("Lifecycle range").selectOption("full");
       await expect(page.getByRole("button", { name: "End", exact: true })).toHaveCount(1);
-      await page.getByRole("button", { name: "List", exact: true }).click();
+      const connectors = page.locator(".graphCanvas .react-flow__edge-path");
+      await expect(connectors.first()).toBeVisible();
+      const count = 8; // Full Afterglow milestone graph, after the range switch.
+      await expect(connectors).toHaveCount(count);
+      const expand = page.getByRole("button", { name: "Expand lifecycle" });
+      await expand.click();
+      const fullscreen = page.locator(".graphUI:popover-open");
+      await expect(fullscreen).toBeVisible();
+      await expect(fullscreen).toHaveCSS("height", "860px");
+      await fullscreen.evaluate((el) =>
+        Promise.allSettled(el.getAnimations().map((a) => a.finished)),
+      );
+      await expect(connectors).toHaveCount(count);
+      await expect(connectors.first()).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath("expanded.png") });
+      if (width === 390) await page.getByRole("button", { name: "Restore lifecycle" }).click();
+      else await page.keyboard.press("Escape");
+      await expect(fullscreen).toHaveCount(0);
+      await expect(expand).toBeFocused();
+      await expect(connectors).toHaveCount(count);
+      await page.getByRole("button", { name: "Role lanes" }).click();
       await page.getByLabel("Graph status").selectOption("Blocked");
-      await expect(page.locator(".graphList button").first()).toContainText("Blocked");
+      await expect(page.locator(".flowNode").first()).toContainText("Blocked");
       await page.getByText("All events").click();
       await page.getByRole("button", { name: "New event" }).click();
       await page
