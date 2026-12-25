@@ -93,3 +93,39 @@ test("stage links enter and leave each phase without skipping work", () => {
     ["show:delivery", "show:closure"],
   ]);
 });
+
+test("entering a checkpoint redirects external prerequisites and keeps internal links and dates", () => {
+  const checkpoint = normalize(
+    { title: "Review", kind: "checkpoint", parent: 0, role: null, offset: 0, needs: [1] },
+    5,
+  );
+  const child = normalize(
+    { title: "Inspect", kind: "task", parent: 5, role: null, offset: 0, needs: [1] },
+    6,
+  );
+  const input = [...steps, checkpoint, child];
+  input[2] = { ...input[2], after: 1, needs: [1, 5] };
+  for (const [to, inside] of [
+    [5, true],
+    [6, false],
+  ] as const) {
+    const result = validate(moveStep(input, 1, to, [], inside)?.steps ?? []);
+    const a = result.findIndex((n) => n.title === "A");
+    const review = result.findIndex((n) => n.title === "Review");
+    expect(result[a].parent).toBe(review);
+    expect(result[review].needs).toEqual([]);
+    expect(result.find((n) => n.title === "Inspect")?.needs).toEqual([a]);
+    expect(result.find((n) => n.title === "B")).toMatchObject({ needs: [review], after: review });
+    expect(result.find((n) => n.title === "C")).toMatchObject({ needs: [review, 1], anchor: a });
+  }
+  expect(input[2].needs).toEqual([1, 5]);
+});
+
+test("reject a move when the destination checkpoint depends on downstream work", () => {
+  const checkpoint = normalize(
+    { title: "Review", kind: "checkpoint", parent: 0, role: null, offset: 0, needs: [2] },
+    5,
+  );
+  expect(() => moveStep([...steps, checkpoint], 1, 5, [], true)).toThrow(/Circular/);
+  expect(steps[1].parent).toBe(0);
+});

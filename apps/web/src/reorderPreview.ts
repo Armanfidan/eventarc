@@ -79,6 +79,14 @@ export function reorderPreview(
       drop = () => actions.place?.(from, stage.dataset.gate as Gate);
       return;
     }
+    const checkpoint = hit?.closest<HTMLElement>(".step-checkpoint");
+    if (item.kind === "task" && item.parent === null && checkpoint && list.contains(checkpoint)) {
+      const to = Number(checkpoint.dataset.step);
+      shift(start);
+      actions.highlight(to);
+      drop = () => actions.move(from, to, true);
+      return;
+    }
     if (
       x >= rect.left - 12 &&
       x <= rect.right + 12 &&

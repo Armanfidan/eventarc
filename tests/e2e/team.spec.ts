@@ -817,3 +817,47 @@ test("Duplicate opens the latest published blueprint and saves an independent dr
     await page.request.delete("/api/v1/team", { headers });
   }
 });
+
+test("dragging into a checkpoint redirects downstream prerequisites after reopening", async ({
+  page,
+}) => {
+  await login(page, "alex");
+  const origin = "http://127.0.0.1:5174";
+  const { id } = await (
+    await page.request.post("/api/v1/organisations", {
+      headers: { origin },
+      data: { name: `Editor ${randomUUID()}` },
+    })
+  ).json();
+  const headers = { origin, "x-organisation": id };
+  try {
+    await page.goto(`/${id}/blueprints`);
+    await page.getByText("New blueprint", { exact: true }).click();
+    const editor = page.getByRole("dialog", { name: "Blueprint editor" });
+    await editor.getByLabel("Blueprint name").fill("Production");
+    await editor.getByRole("button", { name: "Add checkpoint" }).click();
+    await editor.getByRole("textbox", { name: "Name", exact: true }).fill("Design review");
+    const target = editor.locator(".step-checkpoint > .stepSummary");
+    await target.click();
+    await expect(editor.locator(".stepDetails")).toHaveCount(0);
+    const grip = editor.getByRole("button", { name: "Move Produce artwork" });
+    await grip.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await grip.dragTo(target);
+    await expect(editor.locator(".step-checkpoint .step-task")).toContainText("Produce artwork");
+    await editor.getByRole("button", { name: "Save draft" }).click();
+    await expect(editor).toHaveCount(0);
+    await page.reload();
+    await page.getByRole("button", { name: "Edit draft" }).click();
+    await editor.locator(".stepSummary").filter({ hasText: "Approve artwork" }).click();
+    await expect(editor.locator(".prereqTrigger").filter({ hasText: "Design review" })).toHaveCount(
+      1,
+    );
+    await editor.getByRole("button", { name: "Prerequisites", exact: true }).click();
+    const review = editor.getByRole("checkbox", { name: /Design review/ });
+    await expect(review).toBeChecked();
+    await expect(review).toBeEnabled();
+    await expect(editor.getByRole("checkbox", { name: /Produce artwork/ })).toBeDisabled();
+  } finally {
+    await page.request.delete("/api/v1/team", { headers });
+  }
+});

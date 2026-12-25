@@ -11,7 +11,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { moveStep, placeStep, ready } from "../../../packages/workflow/src/editor";
+import { moveStep, placeStep, ready, reparentStep } from "../../../packages/workflow/src/editor";
 import { type NodeSpec, normalize, type Step } from "../../../packages/workflow/src/plan";
 import { Assignees, assignees } from "./Assignees";
 import { PrerequisiteTree } from "./PrerequisiteTree";
@@ -160,6 +160,19 @@ export function WorkflowList({
   setExpanded,
   reveal,
 }: ListProps) {
+  const [moveError, setMoveError] = useState("");
+  function attemptMove(apply: () => void) {
+    setMoveError("");
+    try {
+      apply();
+    } catch (error) {
+      if (!(error instanceof Error) || error.message !== "Circular or missing dependency")
+        throw error;
+      setMoveError(
+        "This move would create a circular prerequisite. Check the checkpoint’s dependencies and try again.",
+      );
+    }
+  }
   function add(kind: NodeSpec["kind"], parent: number | null = null) {
     const index = steps.length;
     setSteps([
@@ -181,7 +194,7 @@ export function WorkflowList({
   function settings(n: NodeSpec, i: number) {
     const patch = (value: Partial<Step>) => {
       const next = steps.map((s, j) => (j === i ? normalize({ ...s, ...value }, j) : s));
-      setSteps(value.parent != null ? placeStep(next, i, steps[value.parent].gate) : next);
+      setSteps(next);
     };
     const options = steps.map(
       (x, j) =>
@@ -229,7 +242,11 @@ export function WorkflowList({
             <select
               value={n.parent ?? ""}
               onChange={(e) =>
-                patch({ parent: e.target.value === "" ? null : Number(e.target.value) })
+                attemptMove(() => {
+                  const parent = e.target.value === "" ? null : Number(e.target.value);
+                  const next = reparentStep(steps, i, parent);
+                  setSteps(parent === null ? next : placeStep(next, i, steps[parent].gate));
+                })
               }
             >
               {n.kind === "task" && <option value="">Event</option>}
@@ -358,22 +375,27 @@ export function WorkflowList({
     );
   }
   return (
-    <WorkflowCards
-      steps={steps}
-      owner={owner}
-      expanded={expanded}
-      setExpanded={setExpanded}
-      settings={settings}
-      add={add}
-      place={(i, gate) => setSteps(placeStep(steps, i, gate))}
-      move={(from, to, inside) => {
-        const result = moveStep(steps, from, to, expanded, inside);
-        if (result) {
-          setSteps(result.steps);
-          setExpanded(result.expanded);
+    <>
+      {moveError && <p role="alert">{moveError}</p>}
+      <WorkflowCards
+        steps={steps}
+        owner={owner}
+        expanded={expanded}
+        setExpanded={setExpanded}
+        settings={settings}
+        add={add}
+        place={(i, gate) => setSteps(placeStep(steps, i, gate))}
+        move={(from, to, inside) =>
+          attemptMove(() => {
+            const result = moveStep(steps, from, to, expanded, inside);
+            if (result) {
+              setSteps(result.steps);
+              setExpanded(result.expanded);
+            }
+          })
         }
-      }}
-    />
+      />
+    </>
   );
 }
 
