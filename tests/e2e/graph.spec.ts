@@ -23,13 +23,13 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
       await api("team/roles", { name, parent: null, id: null });
     const { roles } = await api("team");
     const steps = Array.from({ length: 150 }, (_, i) => ({
-      kind: i % 10 ? "task" : "milestone",
+      kind: i === 3 ? "checkpoint" : i % 10 ? "task" : "milestone",
       title: `Work ${i}`,
       role: roles[i % 2].id,
-      parent: i % 10 ? i - (i % 10) : null,
+      parent: i === 4 || i === 5 ? 3 : i % 10 ? i - (i % 10) : null,
       gate: i >= 140 ? "closure" : "delivery",
       offset: i - 160,
-      needs: i % 10 > 1 ? [i - 1] : [],
+      needs: i === 4 ? [] : i === 6 ? [3] : i % 10 > 1 ? [i - 1] : [],
       anchor: i % 10 === 3 ? i - 1 : "start",
     }));
     const version = (await api("workflow/blueprints", { base: null, name: "Large show", steps }))
@@ -101,7 +101,30 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
     await page.getByRole("button", { name: "Role lanes" }).click();
     expect(goal.owner).toContain("Production");
     expect(goal.owner).toContain("Design");
-    await expect(page.locator(".lane")).toHaveCount(3, { timeout: 12000 });
+    await expect(page.locator(".lane")).toHaveCount(2, { timeout: 12000 });
+    await expect(page.locator(".flowGroup.milestone")).toHaveCount(15);
+    await expect(page.locator(".flowGroup.checkpoint")).toHaveCount(1);
+    const bounds = async (i: number) =>
+      page.locator(`.react-flow__node:has(> [aria-label="Work ${i}"])`).evaluate((el) => {
+        const { left, right, top, bottom } = el.getBoundingClientRect();
+        return { left, right, top, bottom };
+      });
+    const milestone = await bounds(0),
+      checkpoint = await bounds(3);
+    for (const [outer, inner] of [
+      [milestone, checkpoint],
+      [checkpoint, await bounds(4)],
+      [checkpoint, await bounds(5)],
+    ]) {
+      expect(inner.left).toBeGreaterThan(outer.left);
+      expect(inner.right).toBeLessThan(outer.right);
+      expect(inner.top).toBeGreaterThan(outer.top);
+      expect(inner.bottom).toBeLessThan(outer.bottom);
+    }
+    expect((await bounds(4)).left).not.toBe((await bounds(5)).left);
+    expect((await bounds(2)).bottom).toBeLessThan(checkpoint.top);
+    expect((await bounds(6)).top).toBeGreaterThan(checkpoint.bottom);
+    expect((await bounds(10)).top).toBeGreaterThan(milestone.bottom);
     await expect(page.locator(".anchor")).toHaveCount(0);
     await expect(page.locator(".stageBoundary")).toHaveText(["Start", "Event Complete", "End"]);
     await expect(page.locator(".react-flow__edge")).toHaveCount(
@@ -138,6 +161,9 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
     await page.getByLabel("Lifecycle range").selectOption("full");
     await page.setViewportSize({ width: 390, height: 840 });
     await expect(page.getByRole("button", { name: "List", exact: true })).toHaveCount(0);
+    await page.getByLabel("Search workflow").fill("Work 4");
+    await expect(page.locator(".flowGroup.checkpoint")).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Work 0", exact: true })).toBeAttached();
     await page.getByLabel("Search workflow").fill("Work 11");
     await checkLifecycleLinks();
     await page.getByRole("button", { name: "Work 11", exact: true }).press("Enter");

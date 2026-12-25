@@ -77,7 +77,6 @@ export function visible(
   const edges = [...unique.values()];
   if (relation === "workflow" && !lanes)
     edges.push(...stageLinks(nodes, edges, grouped ? parent : undefined));
-  // List mode follows the same boundaries as the graph, even for reordered items.
   const rank = (n: Vertex) =>
     n.kind === "anchor"
       ? n.id.endsWith(":conception")
@@ -97,7 +96,7 @@ export async function arrange(
   lanes: false | "full" | "pre",
   hierarchy?: Arc[],
 ): Promise<Layout> {
-  if (lanes) return arrangeLanes(nodes, edges, lanes === "full");
+  if (lanes && hierarchy) return arrangeLanes(nodes, edges, lanes === "full", hierarchy);
   if (hierarchy) return arrangeGroups(nodes, edges, hierarchy);
   const result = await engine.layout({
     id: "root",
@@ -118,48 +117,9 @@ export async function arrange(
   return { positions, bands: [] };
 }
 
-// Each role gets one column. Fill rows with work whose visible predecessors
-// are already above the row, reserving a clear gap for each stage boundary.
-function arrangeLanes(nodes: Vertex[], edges: Arc[], full: boolean): Layout {
-  const positions = new Map<string, Point>();
-  const owners = [...new Set(nodes.map((n) => n.owner))];
-  const stride = W + 48;
-  const width = owners.length * stride - 8;
-  const inputs = new Map(
-    nodes.map((n) => [n.id, edges.filter((e) => e.target === n.id).map((e) => e.source)]),
-  );
-  let y = 56;
-  const boundaries = [{ title: "Start", y, width }];
-  for (const gate of full ? ["delivery", "closure"] : ["delivery"]) {
-    const pending = new Map(nodes.filter((n) => n.gate === gate).map((n) => [n.id, n]));
-    y += pending.size ? 40 : 64;
-    while (pending.size) {
-      const row = new Map<string, Vertex>();
-      for (const n of pending.values()) {
-        if (!row.has(n.owner) && !inputs.get(n.id)?.some((id) => pending.has(id)))
-          row.set(n.owner, n);
-      }
-      if (!row.size) throw Error("Circular lane dependency");
-      for (const [owner, n] of row) {
-        positions.set(n.id, { x: owners.indexOf(owner) * stride + 20, y });
-        pending.delete(n.id);
-      }
-      y += H + 40;
-    }
-    boundaries.push({ title: gate === "delivery" ? "Event Complete" : "End", y, width });
-  }
-  const bands = owners.map((owner, i) => ({
-    owner,
-    x: i * stride,
-    width: stride - 8,
-    height: y + 28,
-  }));
-  return { positions, bands, boundaries };
-}
-
-// Project cross-boundary links onto sibling boxes for layout only. The canvas
-// still draws every visible dependency between its original endpoints.
-async function arrangeGroups(nodes: Vertex[], edges: Arc[], hierarchy: Arc[]): Promise<Layout> {
+// Project links onto sibling boxes for layout only. Both views draw the
+// original endpoints, even when a dependency crosses a container boundary.
+function grouping(nodes: Vertex[], hierarchy: Arc[]) {
   const parent = new Map(
     hierarchy.filter((e) => e.kind === "contains").map((e) => [e.target, e.source]),
   );
@@ -170,6 +130,93 @@ async function arrangeGroups(nodes: Vertex[], edges: Arc[], hierarchy: Arc[]): P
     children.push(n);
     groups.set(key, children);
   }
+  function siblingLinks(members: Vertex[], edges: Arc[]) {
+    const ids = new Set(members.map((n) => n.id));
+    function representative(id: string): string | undefined {
+      if (ids.has(id)) return id;
+      const up = parent.get(id);
+      return up ? representative(up) : undefined;
+    }
+    const links = new Map<string, { source: string; target: string }>();
+    for (const edge of edges) {
+      if (edge.kind === "contains") continue;
+      const source = representative(edge.source),
+        target = representative(edge.target);
+      if (source && target && source !== target)
+        links.set(`${source}-${target}`, { source, target });
+    }
+    return [...links.values()];
+  }
+  return { groups, siblingLinks };
+}
+
+function arrangeLanes(nodes: Vertex[], edges: Arc[], full: boolean, hierarchy: Arc[]): Layout {
+  const { groups, siblingLinks } = grouping(nodes, hierarchy);
+  const positions = new Map<string, Point>();
+  const frames: NonNullable<Layout["frames"]> = new Map();
+  const owners = [...new Set(nodes.filter((n) => !groups.has(n.id)).map((n) => n.owner))];
+  const stride = W + 96;
+  const width = owners.length * stride - 8;
+  // A group reserves every column between its outermost descendants.
+  function span(n: Vertex): { left: number; right: number } {
+    const children = groups.get(n.id);
+    if (!children) {
+      const lane = owners.indexOf(n.owner);
+      return { left: lane, right: lane };
+    }
+    const spans = children.map(span);
+    return {
+      left: Math.min(...spans.map((s) => s.left)),
+      right: Math.max(...spans.map((s) => s.right)),
+    };
+  }
+  function place(members: Vertex[], top: number): number {
+    const links = siblingLinks(members, edges);
+    const pending = new Map(members.map((n) => [n.id, n]));
+    const bottom = new Map<string, number>();
+    const free = owners.map(() => top);
+    while (pending.size) {
+      // Independent tasks in separate groups can imply links in both
+      // directions between the groups. Break only that layout tie.
+      const remaining = [...pending.values()];
+      const n =
+        remaining.find(
+          (node) => !links.some((e) => e.target === node.id && pending.has(e.source)),
+        ) ?? remaining[0];
+      pending.delete(n.id);
+      const { left, right } = span(n);
+      const y = Math.max(
+        ...free.slice(left, right + 1),
+        ...links.filter((e) => e.target === n.id).map((e) => bottom.get(e.source) ?? top),
+      );
+      const children = groups.get(n.id);
+      const padding = children ? (n.kind === "milestone" ? 40 : 20) : 0;
+      positions.set(n.id, { x: left * stride + 44 - padding, y });
+      const height = children ? place(children, y + 86) - y + 20 : H;
+      if (children) frames.set(n.id, { width: (right - left) * stride + W + padding * 2, height });
+      free.fill(y + height + 48, left, right + 1);
+      bottom.set(n.id, y + height + 48);
+    }
+    return Math.max(...free) - 48;
+  }
+  let y = 56;
+  const boundaries = [{ title: "Start", y, width }];
+  for (const gate of full ? ["delivery", "closure"] : ["delivery"]) {
+    const roots = (groups.get("root") ?? []).filter((n) => n.gate === gate);
+    y = roots.length ? place(roots, y + 40) + 40 : y + 64;
+    boundaries.push({ title: gate === "delivery" ? "Event Complete" : "End", y, width });
+  }
+  const bands = owners.map((owner, i) => ({
+    owner,
+    x: i * stride,
+    width: stride - 8,
+    height: y + 28,
+  }));
+  return { positions, frames, bands, boundaries };
+}
+
+async function arrangeGroups(nodes: Vertex[], edges: Arc[], hierarchy: Arc[]): Promise<Layout> {
+  const { groups, siblingLinks } = grouping(nodes, hierarchy);
   const constraints = edges.filter((e) => e.kind !== "contains");
   const roots = constraints.some((e) => e.kind === "stage") ? [] : (groups.get("root") ?? []);
   const anchor = (name: string) =>
@@ -186,19 +233,11 @@ async function arrangeGroups(nodes: Vertex[], edges: Arc[], hierarchy: Arc[]): P
   let serial = 0;
   function box(id: string): ElkNode {
     const members = groups.get(id) ?? [];
-    const ids = new Set(members.map((n) => n.id));
-    function representative(key: string): string | undefined {
-      if (ids.has(key)) return key;
-      const up = parent.get(key);
-      return up ? representative(up) : undefined;
-    }
-    const links = new Map<string, { id: string; sources: string[]; targets: string[] }>();
-    for (const e of constraints) {
-      const a = representative(e.source),
-        b = representative(e.target);
-      if (!a || !b || a === b) continue;
-      links.set(`${a}-${b}`, { id: `link${serial++}`, sources: [a], targets: [b] });
-    }
+    const links = siblingLinks(members, constraints).map(({ source, target }) => ({
+      id: `link${serial++}`,
+      sources: [source],
+      targets: [target],
+    }));
     return {
       id,
       layoutOptions: {
@@ -216,7 +255,7 @@ async function arrangeGroups(nodes: Vertex[], edges: Arc[], hierarchy: Arc[]): P
         if (groups.has(n.id)) return box(n.id);
         return { id: n.id, width: W, height: H };
       }),
-      edges: [...links.values()],
+      edges: links,
     };
   }
   const result = await engine.layout(box("root"));

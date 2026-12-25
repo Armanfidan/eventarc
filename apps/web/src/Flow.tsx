@@ -106,7 +106,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     [graph],
   );
   const { nodes, edges, totals } = useMemo(
-    () => visible(graph, mode !== 0, full, filter, search.trim(), relation, mode === 1, mode === 2),
+    () => visible(graph, mode !== 0, full, filter, search.trim(), relation, mode !== 0, mode === 2),
     [graph, mode, full, filter, search, relation],
   );
   const current = byId.get(selected);
@@ -123,7 +123,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
         nodes,
         edges,
         mode === 2 ? (full ? "full" : "pre") : false,
-        mode === 1 ? graph.edges : undefined,
+        mode !== 0 ? graph.edges : undefined,
       )
         .then((next) => {
           if (active) setLayout(next);
@@ -256,7 +256,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       height: b.height,
       selectable: false,
       connectable: false,
-      zIndex: -1,
+      zIndex: -3,
       className: "lane",
     });
   for (const boundary of layout?.boundaries ?? [])
