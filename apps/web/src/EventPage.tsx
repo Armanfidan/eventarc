@@ -1,4 +1,4 @@
-import { prerequisiteOption } from "./prerequisiteOption";
+import { EventPrerequisites } from "./PrerequisiteTree";
 import { Temporal } from "@js-temporal/polyfill";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -799,29 +799,12 @@ export function EventPage({
                       });
                     }}
                   >
-                    {nodes.map(
-                      (n, i) =>
-                        n !== focus &&
-                        (focus.needs.includes(i) ||
-                          prerequisiteOption(
-                            focus.kind,
-                            focus.parent,
-                            n.kind,
-                            n.parent,
-                            i,
-                            (id) => nodes[id]?.kind,
-                          )) && (
-                          <label key={n.id} className="choice">
-                            <input
-                              type="checkbox"
-                              name="need"
-                              defaultChecked={focus.needs.includes(i)}
-                              value={i}
-                            />
-                            {n.title}
-                          </label>
-                        ),
-                    )}
+                    <EventPrerequisites
+                      key={JSON.stringify([focus.id, focus.needs])}
+                      steps={nodes}
+                      index={nodes.indexOf(focus)}
+                      name="need"
+                    />
                     <button type="submit" className="outline" disabled={busy}>
                       Save prerequisites
                     </button>

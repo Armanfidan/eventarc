@@ -12,14 +12,9 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { moveStep, placeStep, ready } from "../../../packages/workflow/src/editor";
-import {
-  execution,
-  type NodeSpec,
-  normalize,
-  type Step,
-} from "../../../packages/workflow/src/plan";
+import { type NodeSpec, normalize, type Step } from "../../../packages/workflow/src/plan";
 import { Assignees, assignees } from "./Assignees";
-import { prerequisiteOption } from "./prerequisiteOption";
+import { PrerequisiteTree } from "./PrerequisiteTree";
 import { IntegerInput } from "./IntegerInput";
 import { reorderPreview } from "./reorderPreview";
 import "./workflowList.css";
@@ -59,17 +54,6 @@ function Prerequisites({
   const box = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const chosen = steps[index].needs;
-  const children = new Map<number | null, number[]>();
-  steps.forEach(({ parent }, j) => {
-    if (!children.has(parent)) children.set(parent, []);
-    children.get(parent)?.push(j);
-  });
-  // Store only explicit links. A selected container includes its whole subtree.
-  const selected = new Set(chosen);
-  for (const j of selected) {
-    for (const k of steps[j].needs) selected.add(k);
-    for (const k of children.get(j) ?? []) selected.add(k);
-  }
   const visible = chosen.filter((j) => ready(steps, j));
   useEffect(() => {
     if (!open) return;
@@ -97,71 +81,6 @@ function Prerequisites({
       document.removeEventListener("focusin", dismiss);
     };
   }, [open]);
-  const edges = open ? execution(steps) : [];
-  // Adding a downstream item would close a cycle, including implicit completion edges.
-  const blocked = new Set([index]);
-  if (open) {
-    const reverse = steps.map(() => [] as number[]);
-    edges.forEach((list, j) => {
-      for (const k of list) reverse[k]?.push(j);
-    });
-    for (const j of blocked) for (const k of reverse[j]) blocked.add(k);
-  }
-  function branch(parent: number | null): ReactNode[] {
-    const rows: ReactNode[] = [];
-    for (const j of children.get(parent) ?? []) {
-      const n = steps[j];
-      const nested = branch(j);
-      const checked = selected.has(j);
-      const implied = checked && !chosen.includes(j);
-      const disabled = implied || (!checked && blocked.has(j));
-      const option =
-        j !== index &&
-        ready(steps, j) &&
-        (checked ||
-          prerequisiteOption(
-            steps[index].kind,
-            steps[index].parent,
-            n.kind,
-            n.parent,
-            j,
-            (id) => steps[id]?.kind,
-          )) &&
-        (`${n.kind} ${n.title}`.toLowerCase().includes(query.toLowerCase().trim()) ||
-          nested.length > 0);
-      if (!option && !nested.length) continue;
-      rows.push(
-        <div key={j}>
-          {option ? (
-            <label>
-              <input
-                type="checkbox"
-                disabled={disabled}
-                checked={checked}
-                onChange={() => change(checked ? chosen.filter((k) => k !== j) : [...chosen, j])}
-              />
-              <span>
-                {n.title || "Untitled"}
-                <small>
-                  {n.kind}
-                  {implied
-                    ? " · Included automatically"
-                    : disabled
-                      ? " · Would create a cycle"
-                      : ""}
-                </small>
-              </span>
-            </label>
-          ) : (
-            n.title.trim() && <div className="prereqGroup">{n.title}</div>
-          )}
-          {nested.length > 0 && <div className="prereqChildren">{nested}</div>}
-        </div>,
-      );
-    }
-    return rows;
-  }
-  const options = open ? branch(null) : [];
   return (
     <div className="prereq" ref={box}>
       <span id={`prereq-label-${index}`}>Prerequisites</span>
@@ -203,10 +122,13 @@ function Prerequisites({
               onChange={(e) => search(e.target.value)}
             />
           </div>
-          <div className="prereqOptions">
-            {!options.length && <p>No other items match.</p>}
-            {options}
-          </div>
+          <PrerequisiteTree
+            steps={steps}
+            index={index}
+            chosen={chosen}
+            query={query}
+            change={change}
+          />
           <div className="menuActions">
             <button type="button" disabled={!chosen.length} onClick={() => change([])}>
               Clear all
@@ -288,7 +210,9 @@ export function WorkflowList({
               onChange={(e) => patch({ title: e.target.value })}
             />
           </label>
-          <Assignees roles={roles} members={members} node={n} change={patch} />
+          {n.kind === "task" && (
+            <Assignees roles={roles} members={members} node={n} change={patch} />
+          )}
         </div>
         <label>
           Description

@@ -98,7 +98,9 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
       Math.round(performance.now() - started),
     );
     await page.getByRole("button", { name: "Role lanes" }).click();
-    await expect(page.locator(".lane")).toHaveCount(3, { timeout: 12000 });
+    expect(goal.owner).toContain("Production");
+    expect(goal.owner).toContain("Design");
+    await expect(page.locator(".lane")).toHaveCount(4, { timeout: 12000 });
     await checkLifecycleLinks();
     await page.getByRole("button", { name: "Work 1", exact: true }).press("Enter");
     await expect(page.locator(".related")).toContainText(["Downstream impact"]);

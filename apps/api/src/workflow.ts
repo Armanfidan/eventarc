@@ -4,6 +4,8 @@ import type { PoolClient } from "pg";
 import type { Database } from "../../../packages/db/src";
 import {
   checkFields,
+  deriveAssignments,
+  normalize,
   eventFields,
   type Field,
   type Step,
@@ -90,20 +92,18 @@ export async function record(
 export function workflow(app: FastifyInstance, db: Database) {
   const pool = db.$client;
   registerLifecycle(app, db);
-  app.get(
-    `${path}/blueprints`,
-    async (req) =>
-      (
-        await pool.query(
-          `
+  app.get(`${path}/blueprints`, async (req) =>
+    (
+      await pool.query(
+        `
  select b.id,b.blueprint,b.revision,b.name,b.status,b.fields,b.lock_version as lock,
  json_agg(t.spec || jsonb_build_object('title',t.title,'role',t.role) order by t.position) steps
  from blueprint_versions b join template_items t on t.org=b.org and t.version=b.id
 
  where b.org=$1 and ($2 or b.status='published') group by b.org,b.id order by b.name,b.revision desc`,
-          [req.org, req.permission !== "member"],
-        )
-      ).rows,
+        [req.org, req.permission !== "member"],
+      )
+    ).rows.map((b) => ({ ...b, steps: deriveAssignments(b.steps.map(normalize)) })),
   );
   app.post<{ Body: Edit }>(
     `${path}/blueprints`,

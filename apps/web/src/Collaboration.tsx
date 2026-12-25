@@ -1,8 +1,9 @@
-import { prerequisiteOption } from "./prerequisiteOption";
+import { EventPrerequisites } from "./PrerequisiteTree";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   eventFields,
+  normalize,
   type Life,
   local,
   type Step,
@@ -189,22 +190,15 @@ export function TeamControls({
           </label>
           <details>
             <summary>Prerequisites</summary>
-            {life.nodes.map(
-              (n, i) =>
-                prerequisiteOption(
-                  "task",
-                  parent,
-                  n.kind,
-                  n.parent,
-                  i,
-                  (id) => life.nodes[id]?.kind,
-                ) && (
-                  <label key={n.id} className="choice">
-                    <input type="checkbox" name="needs" value={i} />
-                    {n.title}
-                  </label>
-                ),
-            )}
+            <EventPrerequisites
+              key={String(parent)}
+              steps={[
+                ...life.nodes,
+                normalize({ ...selected, kind: "task", parent }, life.nodes.length),
+              ]}
+              index={life.nodes.length}
+              name="needs"
+            />
           </details>
         </>
       )}
@@ -217,7 +211,8 @@ export function TeamControls({
   if (!task) return form;
   return (
     <>
-      {!admin &&
+      {task.kind === "task" &&
+        !admin &&
         task.directlyAssigned &&
         (!task.claimant || task.claimedByMe) &&
         !task.done &&
@@ -248,12 +243,16 @@ export function TeamControls({
             </form>
           </details>
         )}
-      {admin && !task.done && !task.pending && task.mode !== "automatic" && (
-        <details>
-          <summary>Change assignment</summary>
-          {form}
-        </details>
-      )}
+      {task.kind === "task" &&
+        admin &&
+        !task.done &&
+        !task.pending &&
+        task.mode !== "automatic" && (
+          <details>
+            <summary>Change assignment</summary>
+            {form}
+          </details>
+        )}
       <form
         className="discussion"
         onSubmit={(e) => {

@@ -7,6 +7,7 @@ import { project } from "../../../packages/workflow/src/graph";
 import {
   type Blueprint,
   customFields,
+  deriveAssignments,
   eventFields,
   type Field,
   fixedField,
@@ -152,7 +153,7 @@ function BlueprintWorkflow({
   dates?: string[];
   zone?: string;
 }) {
-  const steps = plan.steps.map(normalize);
+  const steps = deriveAssignments(plan.steps.map(normalize));
   const [expanded, setExpanded] = useState<number[]>([]);
   const [graph, setGraph] = useState(false);
   const reveal = (i: number) => {
@@ -370,7 +371,8 @@ function Editor({
 }) {
   const [invalid, setInvalid] = useState("");
   const [showGraph, setGraph] = useState(false);
-  const [steps, setSteps] = useState((plan?.steps ?? defaults).map(normalize));
+  const [draft, setSteps] = useState((plan?.steps ?? defaults).map(normalize));
+  const steps = deriveAssignments(draft);
   const [fields, setFields] = useState<Field[]>(() => eventFields(plan?.fields ?? []));
   const initial = useRef(JSON.stringify({ steps, fields }));
   const [expanded, setExpanded] = useState<number[]>([]);
@@ -438,7 +440,11 @@ function Editor({
             base: plan?.id ?? null,
             lock: plan?.lock,
             name: new FormData(e.currentTarget).get("name"),
-            steps: steps.map((n) => ({ ...n, required: true })),
+            steps: steps.map((n) => ({
+              ...n,
+              required: true,
+              ...(n.kind === "task" ? {} : { role: null, members: [], extraRoles: [] }),
+            })),
             fields: fields.map((f) => ({
               ...f,
               options: f.options.map((x) => x.trim()).filter(Boolean),

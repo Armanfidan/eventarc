@@ -67,8 +67,16 @@ test("blueprint assignments resolve live membership once, without an implicit cr
       fields: standardFields.filter((f) => f.key !== "venue"),
       steps: [
         { title: "Ready", offset: 0, role: null, description: "Before doors" },
-        job,
+        { ...job, parent: 3 },
         { title: "Unclaimed", offset: 0, role: null },
+        {
+          title: "Check",
+          kind: "checkpoint",
+          parent: 0,
+          offset: 0,
+          role: production,
+          members: [owner],
+        },
       ],
     };
     await api(
@@ -91,6 +99,26 @@ test("blueprint assignments resolve live membership once, without an implicit cr
     const life = async (who: number): Promise<Life> =>
       (await api("demo/events", undefined, who))[0].lifecycle;
     const before = await life(0);
+    for (const i of [0, 3]) {
+      expect(before.nodes[i]).toMatchObject({
+        role: lighting,
+        extraRoles: [production],
+        members: [a, b],
+        mine: false,
+      });
+      await api(
+        "workflow/action",
+        {
+          event,
+          item: before.nodes[i].id,
+          action: "assign",
+          direct: owner,
+          revision: before.revision,
+        },
+        0,
+        409,
+      );
+    }
     expect(before.nodes[0].description).toBe("Before doors");
     expect(before.nodes[1]).toMatchObject({
       description: job.description,
@@ -114,7 +142,8 @@ test("blueprint assignments resolve live membership once, without an implicit cr
       },
       2,
     );
-    expect((await life(0)).nodes[1].members).toEqual([a, owner]);
+    const after = await life(0);
+    for (const i of [0, 1, 3]) expect(after.nodes[i].members).toEqual([a, owner]);
     await api("team/members", { actor: c, permission: "member", roles: [] });
     expect((await life(3)).nodes[1].mine).toBe(false);
     expect((await api("workflow/inbox", undefined, 3)).messages).toHaveLength(0);

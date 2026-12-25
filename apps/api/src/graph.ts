@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Database } from "../../../packages/db/src";
+import { deriveAssignments, normalize } from "../../../packages/workflow/src/plan";
 import { project, trace } from "../../../packages/workflow/src/graph";
 
 import { admin, fail } from "./auth";
@@ -92,19 +93,37 @@ export function graphs(app: FastifyInstance, db: Database) {
     async (req) => {
       admin(req);
       const { rows } = await db.$client.query(
-        `select t.id,t.title,t.spec,t.role,b.lock_version,coalesce(nullif(concat_ws(' + ',r.name,
- (select string_agg(rr.name,' + ' order by rr.name) from roles rr where rr.org=t.org and (t.spec->'extraRoles') ? rr.id::text),
- (select string_agg(u.name,' + ' order by u.name) from users u join memberships m on u.id=m.actor where m.org=t.org and (t.spec->'members') ? u.id)),''),'Unassigned') owner,
- not exists(select from memberships m where m.org=t.org and ((t.spec->'members') ? m.actor or exists(select from role_memberships rm where rm.org=t.org and rm.actor=m.actor and (rm.role=t.role or (t.spec->'extraRoles') ? rm.role::text)))) unstaffed
- from template_items t join blueprint_versions b on b.org=t.org and b.id=t.version left join roles r on r.org=t.org and r.id=t.role
+        `select t.id,t.title,t.spec,t.role,b.lock_version
+ from template_items t join blueprint_versions b on b.org=t.org and b.id=t.version
  where b.org=$1 and b.blueprint=$2 and b.id=$3 order by t.position`,
         [req.org, req.params.id, req.query.version],
       );
       if (!rows.length) fail(404, "Unknown version");
+      const directory = await db.$client.query<{ id: string; name: string; staffed: boolean }>(
+        `
+        select r.id::text, r.name, exists(select from role_memberships rm where rm.org=r.org and rm.role=r.id) staffed
+        from roles r where r.org=$1
+        union all select u.id,u.name,true from users u join memberships m on u.id=m.actor where m.org=$1`,
+        [req.org],
+      );
+      const names = new Map(directory.rows.map((entry) => [entry.id, entry]));
+      const nodes = deriveAssignments(
+        rows.map(({ spec, title, role }, i) => normalize({ ...spec, title, role }, i)),
+      );
       return project(
         req.query.version,
         rows[0].lock_version,
-        rows.map(({ spec, ...n }) => ({ ...spec, ...n })),
+        nodes.map((node, i) => {
+          const owners = [node.role, ...(node.extraRoles ?? []), ...(node.members ?? [])].flatMap(
+            (id) => (id && names.has(id) ? [names.get(id)] : []),
+          );
+          return {
+            ...node,
+            id: rows[i].id,
+            owner: owners.map((person) => person?.name).join(" + ") || "Unassigned",
+            unstaffed: !owners.some((person) => person?.staffed),
+          };
+        }),
       );
     },
   );

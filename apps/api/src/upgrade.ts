@@ -1,12 +1,16 @@
 import type { Database } from "../../../packages/db/src";
 import { type Step, validate } from "../../../packages/workflow/src/plan";
-import { attach } from "./lifecycle";
+import { attach, syncContainers } from "./lifecycle";
 import { transaction } from "./team";
 import { saveTemplate } from "./workflow";
 
 // Upgrade the original eight-task fixture in place. Retain its event ID and source rows.
 export function upgrade(db: Database) {
   return transaction(db, async (c) => {
+    const existing = await c.query(
+      "select org,event from event_versions order by org,event for update",
+    );
+    for (const { org, event } of existing.rows) await syncContainers(c, org, event);
     const { rows } =
       await c.query(`select e.*,e.day::text as "day", m.actor from demo.events e join memberships m on m.org=e.organisation and m.permission='owner'
  where not exists(select from event_versions where event=e.id) for update of e`);

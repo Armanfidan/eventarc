@@ -8,6 +8,8 @@ import { progress } from "../../../packages/workflow/src/calendar";
 import {
   checkFields,
   customFields,
+  deriveAssignments,
+  normalize,
   evaluate,
   eventFields,
   execution,
@@ -55,6 +57,47 @@ function checkDetails(fields: Field[], venue: string, description?: string, end?
       throw Error(`${f.label} is required`);
   }
 }
+// Refresh the same rows used for permissions, inbox delivery and role membership changes.
+export async function syncContainers(c: PoolClient, org: string, event: string) {
+  const { rows } = await c.query(
+    `select w.id,w.spec,a.role,a.extra_roles "extraRoles",
+    array_remove(array_prepend(a.actor,a.extra_people),null) members
+    from work_items w join assignments a on (a.org,a.event,a.item)=(w.org,w.event,w.id)
+    where w.org=$1 and w.event=$2 order by w.position`,
+    [org, event],
+  );
+  const nodes = deriveAssignments(
+    rows.map(({ spec, ...assignment }, i) => normalize({ ...spec, ...assignment }, i)),
+  );
+  const changes = nodes.flatMap((n, i) => {
+    const old = rows[i];
+    if (
+      n.kind === "task" ||
+      (old.role === n.role &&
+        old.extraRoles.join() === n.extraRoles?.join() &&
+        old.members.join() === n.members?.join())
+    )
+      return [];
+    return [
+      {
+        id: old.id,
+        role: n.role,
+        roles: n.extraRoles,
+        person: n.members?.[0],
+        people: n.members?.slice(1),
+      },
+    ];
+  });
+  if (changes.length)
+    await c.query(
+      `update assignments a set role=x.role,actor=x.person,
+    extra_roles=x.roles,extra_people=x.people,claimant=null,generation=gen_random_uuid()
+    from jsonb_to_recordset($3::jsonb) as x(id uuid,role uuid,roles uuid[],person text,people text[])
+    where a.org=$1 and a.event=$2 and a.item=x.id`,
+      [org, event, JSON.stringify(changes)],
+    );
+}
+
 export async function attach(
   c: PoolClient,
   event: string,
@@ -77,18 +120,15 @@ export async function attach(
       version,
     ])
   ).rows;
-  await checkAssignees(
-    c,
-    org,
-    items.map((t) => t.spec),
-  );
+  const specs = checked(() => validate(items.map((t) => ({ ...t.spec, role: t.role }))));
+  await checkAssignees(c, org, specs);
   const { start, end, dates } = checked(() => {
     checkFields(customFields(v.fields), brief.custom ?? {});
     checkDetails(v.fields, brief.venue, brief.description, brief.end);
     const start = local(`${day}T${brief.time || "20:00"}`, zone);
     const end = brief.end ? local(brief.end, zone) : null;
     if (end && Date.parse(end) <= Date.parse(start)) throw Error("End must follow start");
-    return { start, end, dates: schedule(validate(items.map((i) => i.spec)), start, end, zone) };
+    return { start, end, dates: schedule(specs, start, end, zone) };
   });
   await c.query(
     "insert into event_versions(org,event,version,creator,description,custom,timezone,starts,ends,state) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
@@ -109,7 +149,7 @@ export async function attach(
   let task = 0;
   for (const [i, t] of items.entries()) {
     const old = t.kind === "task" ? legacy?.[task++] : null;
-    const spec = { ...t.spec, legacyOwner: old?.owner };
+    const spec = { ...specs[i], legacyOwner: old?.owner };
     await c.query(
       `insert into work_items(org,event,version,source,id,kind,title,position,due,offset_days,due_at,spec,completed_at)
  values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,case when $13 then now() end)`,
@@ -135,10 +175,10 @@ export async function attach(
         org,
         event,
         ids[i],
-        t.role,
-        t.spec.members?.[0] ?? old?.assignee ?? null,
-        t.spec.extraRoles ?? [],
-        t.spec.members?.slice(1) ?? [],
+        spec.role,
+        spec.members?.[0] ?? old?.assignee ?? null,
+        spec.extraRoles ?? [],
+        spec.members?.slice(1) ?? [],
       ],
     );
   }
@@ -153,6 +193,7 @@ export async function attach(
     for (const j of t.spec.needs)
       await c.query("insert into dependencies values($1,$2,$3,$4)", [org, event, ids[i], ids[j]]);
   }
+  if (legacy) await syncContainers(c, org, event);
 }
 export function instantiate(db: Database, req: FastifyRequest, b: Input) {
   return transaction(db, async (c) => {
@@ -360,7 +401,7 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
       await track("details.updated");
     } else if (action === "handover") {
       const n = nodes.find((work) => work.id === item);
-      if (!n?.directlyAssigned || (n.claimant && !n.claimedByMe))
+      if (n?.kind !== "task" || !n.directlyAssigned || (n.claimant && !n.claimedByMe))
         fail(403, "Only the responsible assignee can hand over this task");
       if (n.done || n.pending || n.mode === "automatic") fail(409, "Choose an open task");
       const target = (
@@ -375,6 +416,7 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
         "update assignments set actor=case when actor=$5 then $4 else actor end,extra_people=array_replace(extra_people,$5,$4),claimant=null,generation=gen_random_uuid() where org=$1 and event=$2 and item=$3",
         [...args, item, cmd.direct, actor],
       );
+      await syncContainers(c, org, event);
       await record(c, req, event, "assignment.changed", item, `Handed over to ${target.name}`);
     } else if (action === "add" || action === "assign") {
       const role = cmd.role ?? null,
@@ -431,13 +473,14 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
       } else {
         admin(req);
         const n = nodes.find((n) => n.id === item);
-        if (!n || n.done || n.mode === "automatic" || n.pending)
+        if (n?.kind !== "task" || n.done || n.mode === "automatic" || n.pending)
           fail(409, "Choose an open assignment");
         await c.query(
           "update assignments set role=$4,actor=$5,extra_roles=$6,extra_people=$7,claimant=null,generation=case when role is not distinct from $4 and actor is not distinct from $5 and extra_roles=$6 and extra_people=$7 then generation else gen_random_uuid() end where org=$1 and event=$2 and item=$3",
           [...args, item, role, direct, extraRoles, extraPeople],
         );
       }
+      await syncContainers(c, org, event);
       const updated = (await read(c, org, actor, event)).get(event);
       if (!updated) fail(404, "Unknown event");
       if (action === "add") nodes.push(updated.nodes[nodes.length]);

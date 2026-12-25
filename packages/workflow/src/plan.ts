@@ -66,6 +66,27 @@ export function normalize(s: Step, i: number) {
   };
 }
 export type NodeSpec = ReturnType<typeof normalize>;
+// Only task assignments are authoritative. Follow containment, never prerequisite links.
+export function deriveAssignments(nodes: NodeSpec[]): NodeSpec[] {
+  const groups = nodes.map(() => ({ roles: new Set<string>(), members: new Set<string>() }));
+  for (const task of nodes) {
+    if (task.kind !== "task") continue;
+    const seen = new Set<number>();
+    for (let i = task.parent; i !== null && nodes[i] && !seen.has(i); i = nodes[i].parent) {
+      seen.add(i);
+      const group = groups[i];
+      if (task.role) group.roles.add(task.role);
+      for (const role of task.extraRoles ?? []) group.roles.add(role);
+      for (const member of task.members ?? []) group.members.add(member);
+    }
+  }
+  return nodes.map((node, i) => {
+    if (node.kind === "task") return node;
+    const [role = null, ...extraRoles] = groups[i].roles;
+    return { ...node, role, extraRoles, members: [...groups[i].members] };
+  });
+}
+
 export function order(edges: number[][]) {
   const sorted: number[] = [];
   const seen = new Set<number>();
@@ -111,7 +132,7 @@ export function validate(steps: Step[]) {
   }
   order(edges);
   order(nodes.map((n) => (typeof n.anchor === "number" ? [n.anchor] : [])));
-  return nodes;
+  return deriveAssignments(nodes);
 }
 export const deadline = (day: string, offset: number) =>
   Temporal.PlainDate.from(day).add({ days: offset }).toString();

@@ -114,7 +114,7 @@ test("organisation access and shared workflow across two sessions", async ({
     const editor = page.getByRole("dialog", { name: "Blueprint editor" });
     await expect(editor.locator(".step-milestone .step-task")).toHaveCount(2);
     await page.screenshot({ path: testInfo.outputPath("workflow-list.png") });
-    for (const summary of await editor.locator(".stepSummary").all()) {
+    for (const summary of await editor.locator(".step-task > .stepSummary").all()) {
       await summary.click();
       await editor.getByRole("button", { name: "Assignees" }).click();
       await editor.getByRole("checkbox", { name: "Lighting" }).check();
@@ -215,6 +215,16 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect(sam.getByText("2 of 2 required tasks complete")).toBeAttached({ timeout: 8000 });
     await sam.getByRole("button", { name: "Add task" }).click();
     await sam.getByLabel("Task title").fill("Check lighting rig");
+    const requires = sam
+      .getByRole("dialog")
+      .locator("details")
+      .filter({ hasText: "Prerequisites" });
+    await requires.locator("summary").click();
+    const milestone = requires.getByRole("checkbox", { name: /Announcement ready/ });
+    await milestone.check();
+    await expect(requires.locator(".prereqChildren input:disabled:checked")).toHaveCount(2);
+    await milestone.uncheck();
+    await requires.locator("summary").click();
     await sam.getByRole("button", { name: "Assignees" }).click();
     await sam.getByRole("checkbox", { name: "Sam Lee" }).check();
     await sam.getByRole("checkbox", { name: "Lighting" }).check();
@@ -532,6 +542,9 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     await location.getByLabel("Field label").fill("Location");
     await location.getByLabel("Default value").fill("Studio");
     const summary = (name: string) => editor.locator(".stepSummary").filter({ hasText: name });
+    await summary("Announcement ready").click();
+    await expect(editor.getByRole("button", { name: "Assignees" })).toHaveCount(0);
+    await summary("Announcement ready").click();
     await summary("Produce artwork").click();
     const task = editor.locator(".step-task").filter({ hasText: "Produce artwork" });
     await task.getByLabel("Description").fill("Use approved wordmark");
@@ -614,6 +627,7 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     await expect(page.getByText("Activate event")).toBeVisible();
     const life = (await (await page.request.get("/api/v1/demo/events", { headers })).json())[0]
       .lifecycle;
+    expect(life.nodes[0].owner).toBe("Alex Morgan");
     expect(life.nodes[3]).toMatchObject({ title: "Follow up", gate: "closure" });
     expect(life.nodes[1]).toMatchObject({
       title: "Approve artwork",
