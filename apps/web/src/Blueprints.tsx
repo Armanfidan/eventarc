@@ -472,21 +472,15 @@ function Editor({
             + Add field
           </button>
         </div>
+        <datalist id="blueprint-zones">
+          {Intl.supportedValuesOf("timeZone").map((zone) => (
+            <option key={zone} value={zone} />
+          ))}
+        </datalist>
         <div className="fieldList">
           {fields.map((f) => {
             const base = standard(f.key);
             const locked = fixedField(f.key);
-            if (locked)
-              return (
-                <div key={f.key} className="fixedField" aria-disabled="true">
-                  <LockKeyhole />
-                  <strong>{f.label}</strong>
-                  <small>
-                    {f.type} · {f.required ? "Required" : "Optional"}
-                  </small>
-                </div>
-              );
-
             const patch = (x: Partial<Field>) =>
               setFields(fields.map((a) => (a === f ? { ...f, ...x } : a)));
             return (
@@ -497,41 +491,39 @@ function Editor({
                   if (element && !f.label) element.open = true;
                 }}
               >
-                <summary>
+                <summary className={locked ? "fixedField" : undefined}>
+                  {locked && <LockKeyhole aria-label="Fixed definition" />}
                   <strong>{f.label || "New field"}</strong>
                   <small>
                     {f.type} · {f.required ? "Required" : "Optional"}
                   </small>
                 </summary>
                 <div className="fieldSettings">
-                  <div className="pair">
-                    <label>
-                      Field label
-                      <input
-                        required
-                        maxLength={100}
-                        value={f.label}
-                        onChange={(e) => patch({ label: e.target.value })}
-                      />
-                    </label>
-                    <label>
-                      Type
-                      <select
-                        disabled={!!base && !["venue", "description"].includes(f.key)}
-                        value={f.type}
-                        onChange={(e) => patch({ type: e.target.value, preset: "" })}
-                      >
-                        {(base
-                          ? ["venue", "description"].includes(f.key)
-                            ? ["text", "long text"]
-                            : [base.type]
-                          : types
-                        ).map((t) => (
-                          <option key={t}>{t}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
+                  {!locked && (
+                    <div className="pair">
+                      <label>
+                        Field label
+                        <input
+                          required
+                          maxLength={100}
+                          value={f.label}
+                          onChange={(e) => patch({ label: e.target.value })}
+                        />
+                      </label>
+                      <label>
+                        Type
+                        <select
+                          disabled={!!base}
+                          value={f.type}
+                          onChange={(e) => patch({ type: e.target.value, preset: "" })}
+                        >
+                          {(base ? [base.type] : types).map((t) => (
+                            <option key={t}>{t}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  )}
                   {f.type.includes("select") && (
                     <label>
                       Options, separated by commas
@@ -597,7 +589,10 @@ function Editor({
                         <input
                           id={`preset-${f.key}`}
                           type={f.type === "currency" ? "number" : f.type}
-                          step={f.type === "currency" ? "0.01" : undefined}
+                          step={
+                            f.type === "currency" ? "0.01" : f.type === "number" ? "any" : undefined
+                          }
+                          list={f.key === "zone" ? "blueprint-zones" : undefined}
                           maxLength={base ? 100 : 4000}
                           value={f.preset ?? ""}
                           onChange={(e) => patch({ preset: e.target.value })}
@@ -605,15 +600,17 @@ function Editor({
                       )}
                     </label>
                   )}
-                  <label className="choice">
-                    <input
-                      disabled={f.key === "cover"}
-                      type="checkbox"
-                      checked={f.required}
-                      onChange={() => patch({ required: !f.required })}
-                    />
-                    Required
-                  </label>
+                  {!locked && (
+                    <label className="choice">
+                      <input
+                        disabled={f.key === "cover"}
+                        type="checkbox"
+                        checked={f.required}
+                        onChange={() => patch({ required: !f.required })}
+                      />
+                      Required
+                    </label>
+                  )}
                   {!locked && (
                     <button
                       className="danger"

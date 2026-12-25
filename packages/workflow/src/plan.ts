@@ -172,9 +172,9 @@ export function eventFields(fields: Field[]) {
   const legacy = !fields.some((f) => f.key === "name");
   return [
     ...standardFields.flatMap((base) => {
-      if (fixedField(base.key)) return [base];
       const existing = fields.find((f) => f.key === base.key);
-      if (!existing) return legacy ? [base] : [];
+      if (fixedField(base.key)) return [{ ...base, preset: existing?.preset ?? base.preset }];
+      if (!existing) return legacy ? [{ ...base }] : [];
       return [
         base.key === "cover" && /^[0-5]$/.test(existing.preset ?? "")
           ? { ...existing, preset: "" }

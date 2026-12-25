@@ -450,6 +450,21 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     await editor.getByLabel("Blueprint name").fill("Launch");
     await expect(editor.locator(".fixedField")).toHaveCount(6);
     await expect(editor.locator(".fixedField input, .fixedField button")).toHaveCount(0);
+    for (const [key, value] of Object.entries({
+      name: "Sound",
+      day: "2032-01-15",
+      time: "18:45",
+      zone: "Europe/Paris",
+      venue: "Main hall",
+      description: "Doors at six",
+    })) {
+      const control = editor.locator(`#preset-${key}`);
+      const row = editor.locator(`.fieldRow:has(#preset-${key})`);
+      await row.locator("summary").click();
+      await expect(row.getByText("Remove field")).toHaveCount(0);
+      await control.fill(value);
+      await row.locator("summary").click();
+    }
     await editor.getByText("+ Add field").click();
     const location = editor.locator(".fieldRow[open]");
     await location.getByLabel("Field label").fill("Location");
@@ -493,8 +508,12 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     await page.getByRole("link", { name: "Events", exact: true }).click();
     await page.getByText("New event", { exact: true }).click();
     await expect(page.getByLabel("Location")).toHaveValue("Studio");
-    await page.getByLabel("Event name").fill("Sound");
-    await page.getByLabel("Event date").fill("2032-01-15");
+    await expect(page.getByLabel("Event name")).toHaveValue("Sound");
+    await expect(page.getByLabel("Event date")).toHaveValue("2032-01-15");
+    await expect(page.getByLabel("Start time")).toHaveValue("18:45");
+    await expect(page.getByLabel("Time zone")).toHaveValue("Europe/Paris");
+    await expect(page.getByLabel("Venue")).toHaveValue("Main hall");
+    await expect(page.getByLabel("Description")).toHaveValue("Doors at six");
     await page.getByText("Save draft").click();
     await expect(page.getByText("Activate event")).toBeVisible();
     const life = (await (await page.request.get("/api/v1/demo/events", { headers })).json())[0]

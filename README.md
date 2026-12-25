@@ -45,7 +45,7 @@ Invitations expire after 48 hours. Reinviting replaces the pending link. The wor
 
 ## Blueprint editor
 
-The six grey rows under **Fields** are fixed. Enter the event name, date, start time, time zone, venue and description when creating an event. Add custom fields or change their defaults in the blueprint. Use **Cover** for a default photo, or upload an individual cover on creation or under **Details → Edit details**. Without a photo, all events use the same blueprint illustration. JPEG, PNG and WebP uploads up to 12 MB are resized in the browser and stored locally.
+Expand any row under **Fields** to set or clear its default. The six grey rows have fixed definitions. Their values can be overridden when creating an event. Use **Cover** for a default photo, or upload an individual cover on creation or under **Details → Edit details**. Without a photo, all events use the same blueprint illustration. JPEG, PNG and WebP uploads up to 12 MB are resized in the browser and stored locally.
 
 Expand a workflow item to add instructions, select assignees and set deadlines. A negative offset schedules the item before its reference date. Drag a grip or focus it and press the up or down arrow key to reorder. Moving a milestone keeps its children together. Drop a task on a task in another group to change its parent. Prerequisites and deadline references follow the moved items.
 
