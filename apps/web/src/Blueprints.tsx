@@ -1,7 +1,7 @@
 import { Expandable } from "./Expandable";
 import { Temporal } from "@js-temporal/polyfill";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Copy, LockKeyhole, Plus } from "lucide-react";
+import { Copy, GitBranchPlus, LockKeyhole, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import { ready } from "../../../packages/workflow/src/editor";
 import { project } from "../../../packages/workflow/src/graph";
@@ -352,7 +352,13 @@ export function Blueprints({ org }: { org: string }) {
                         disabled={duplicate.isPending}
                         onClick={() => edit({ plan: p })}
                       >
-                        {p.status === "draft" ? "Edit draft" : "New version"}
+                        {p.status === "draft" ? (
+                          "Edit draft"
+                        ) : (
+                          <>
+                            <GitBranchPlus size={18} aria-hidden="true" /> New version
+                          </>
+                        )}
                       </button>
                     )}
                     {p.status === "published" && (
@@ -361,7 +367,7 @@ export function Blueprints({ org }: { org: string }) {
                         disabled={change.isPending || duplicate.isPending}
                         onClick={() => duplicate.mutate(p.blueprint)}
                       >
-                        <Copy size={15} /> Duplicate
+                        <Copy size={18} aria-hidden="true" /> Duplicate
                       </button>
                     )}
                     <button
