@@ -1,3 +1,4 @@
+import type { Member, Owner } from "../../../packages/workflow/src/assignments";
 import { CompletionFieldPicker } from "./CompletionFields";
 import { SubtaskFields } from "./Subtasks";
 import {
@@ -20,7 +21,7 @@ import {
   normalize,
   type Step,
 } from "../../../packages/workflow/src/plan";
-import { Assignees, assignees } from "./Assignees";
+import { Assignees } from "./Assignees";
 import { PrerequisiteTree } from "./PrerequisiteTree";
 import { IntegerInput } from "./IntegerInput";
 import { reorderPreview } from "./reorderPreview";
@@ -29,10 +30,10 @@ import "./workflowList.css";
 type ListProps = {
   fields: Field[];
   steps: NodeSpec[];
-  members: { id: string; name: string }[];
+  members: Member[];
   roles: { id: string; name: string }[];
   setSteps: (nodes: NodeSpec[]) => void;
-  owner: (id: string | null) => string;
+  owner: Owner;
   remove: (i: number) => void;
   expanded: number[];
   setExpanded: (items: number[]) => void;
@@ -548,7 +549,7 @@ export function WorkflowCards({
             <span className="stepMeta">
               <span>
                 <UserRound />
-                {assignees(n, owner)}
+                {owner(n)}
               </span>
               <span>
                 <CalendarDays />

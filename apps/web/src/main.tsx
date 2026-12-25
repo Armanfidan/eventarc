@@ -626,8 +626,6 @@ function Details({ show, admin, me }: { show: Show; admin: boolean; me: string }
           <dl>
             <dt>Owner</dt>
             <dd>{focus.owner}</dd>
-            <dt>Assigned to</dt>
-            <dd>{focus.people ?? focus.owner}</dd>
             <dt>Deadline</dt>
             <dd>{focus.due ?? show.day}</dd>
             <dt>Requires</dt>
@@ -697,7 +695,6 @@ function Details({ show, admin, me }: { show: Show; admin: boolean; me: string }
               <small>
                 {t.blocked ? "Blocked · " : ""}
                 {t.owner}
-                {t.people === "Unstaffed" ? " · Unstaffed" : ""}
               </small>
             </button>
           ),

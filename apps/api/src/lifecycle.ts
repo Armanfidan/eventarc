@@ -27,7 +27,7 @@ import {
 } from "../../../packages/workflow/src/plan";
 import { admin, fail } from "./auth";
 import { imageInput, saveCover } from "./profile";
-import { transaction } from "./team";
+import { readAssignmentLabels, transaction } from "./team";
 import { checkAssignees, fieldKeys, record } from "./workflow";
 
 function checked<T>(fn: () => T): T {
@@ -240,9 +240,6 @@ export async function read(c: PoolClient, org: string, actor: string, id?: strin
  a.actor as direct,coalesce(a.actor=$2 or $2=any(a.extra_people),false) as "directlyAssigned",
  a.role,a.extra_roles "extraRoles",array_remove(array_prepend(a.actor,a.extra_people),null) members,
  cl.name claimant,coalesce(cl.id=$2,false) "claimedByMe",
- coalesce(nullif(concat_ws(' + ', r.name,
- (select string_agg(rr.name,' + ' order by rr.name) from roles rr where rr.org=w.org and rr.id=any(a.extra_roles)),
- direct.name,(select string_agg(p.name,' + ' order by p.name) from users p join memberships m on m.actor=p.id where m.org=w.org and p.id=any(a.extra_people))),''),'Unassigned') owner,
  (select ar.name from roles ar where ar.org=w.org and ar.id::text=w.spec->>'approver' and not exists(select 1 from role_memberships rm where rm.org=ar.org and rm.role=ar.id)) "missingApprover",
  targets.people is null unstaffed,coalesce(targets.mine,false) mine,
  exists(select 1 from role_memberships where org=w.org and role::text=w.spec->>'approver' and actor=$2) "canApprove",
@@ -254,14 +251,15 @@ export async function read(c: PoolClient, org: string, actor: string, id?: strin
  where t.org=w.org and t.event=w.event and t.item=w.id
  ) targets on true
  left join users cl on cl.id=a.claimant and targets.claimed
- left join roles r on r.org=w.org and r.id=a.role left join users direct on direct.id=a.actor
  left join users u on u.id=w.completed_by where w.org=$1 and ($3::uuid is null or w.event=$3) order by w.position`,
     args,
   );
+  const owner = await readAssignmentLabels(c, org);
   for (const { event, spec, due_at, override_at, completed_at, ...item } of work.rows) {
     result.get(event)?.nodes.push({
       ...spec,
       ...item,
+      owner: owner(item),
       due: due_at.toISOString(),
       override: override_at?.toISOString() ?? null,
       completedAt: completed_at?.toISOString() ?? null,

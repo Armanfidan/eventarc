@@ -5,7 +5,7 @@ import { project, trace } from "../../../packages/workflow/src/graph";
 
 import { admin, fail } from "./auth";
 import { command, read } from "./lifecycle";
-import { transaction } from "./team";
+import { readAssignmentLabels, transaction } from "./team";
 
 const str = { type: "string" },
   uuid = { ...str, format: "uuid" },
@@ -99,31 +99,19 @@ export function graphs(app: FastifyInstance, db: Database) {
         [req.org, req.params.id, req.query.version],
       );
       if (!rows.length) fail(404, "Unknown version");
-      const directory = await db.$client.query<{ id: string; name: string; staffed: boolean }>(
-        `
-        select r.id::text, r.name, exists(select from role_memberships rm where rm.org=r.org and rm.role=r.id) staffed
-        from roles r where r.org=$1
-        union all select u.id,u.name,true from users u join memberships m on u.id=m.actor where m.org=$1`,
-        [req.org],
-      );
-      const names = new Map(directory.rows.map((entry) => [entry.id, entry]));
+      const owner = await readAssignmentLabels(db.$client, req.org);
       const nodes = deriveAssignments(
         rows.map(({ spec, title, role }, i) => normalize({ ...spec, title, role }, i)),
       );
       return project(
         req.query.version,
         rows[0].lock_version,
-        nodes.map((node, i) => {
-          const owners = [node.role, ...(node.extraRoles ?? []), ...(node.members ?? [])].flatMap(
-            (id) => (id && names.has(id) ? [names.get(id)] : []),
-          );
-          return {
-            ...node,
-            id: rows[i].id,
-            owner: owners.map((person) => person?.name).join(" + ") || "Unassigned",
-            unstaffed: !owners.some((person) => person?.staffed),
-          };
-        }),
+        nodes.map((node, i) => ({
+          ...node,
+          id: rows[i].id,
+          owner: owner(node),
+          unstaffed: !node.members?.length && !node.role && !node.extraRoles?.length,
+        })),
       );
     },
   );

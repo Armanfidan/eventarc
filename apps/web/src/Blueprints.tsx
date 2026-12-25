@@ -21,7 +21,11 @@ import {
   types,
   validate,
 } from "../../../packages/workflow/src/plan";
-import { assignees } from "./Assignees";
+import {
+  assignmentLabels,
+  type Member,
+  type Owner,
+} from "../../../packages/workflow/src/assignments";
 import { PhotoInput } from "./Cover";
 import { GraphPanel } from "./GraphPanel";
 import { Automation } from "./Inbox";
@@ -36,16 +40,11 @@ export function usePlans(org: string) {
     queryKey: ["blueprints", org],
     queryFn: () => request("workflow/blueprints", org),
   });
-  const team = useQuery<{ roles: Role[]; members: (Role & { roles: string[] })[] }>({
+  const team = useQuery<{ roles: Role[]; members: Member[] }>({
     queryKey: ["owners", org],
     queryFn: () => request("team", org),
   });
-  const owner = (role: string | null) =>
-    team.data?.members.find((m) => m.id === role)?.name ??
-    (role
-      ? (team.data?.roles.find((r) => r.id === role)?.name ?? "Role") +
-        (team.data && !team.data.members.some((m) => m.roles.includes(role)) ? " · Unstaffed" : "")
-      : "Unassigned");
+  const owner = assignmentLabels(team.data?.roles ?? [], team.data?.members ?? []);
   return { plans, members: team.data?.members ?? [], roles: team.data?.roles ?? [], owner };
 }
 const defaults: Step[] = ["Announcement ready", "Produce artwork", "Approve artwork"].map(
@@ -64,7 +63,7 @@ export function PlanPreview({
   time?: string;
   end?: string;
   zone?: string;
-  owner: (role: string | null) => string;
+  owner: Owner;
 }) {
   let dates: string[] = [];
   if (day)
@@ -85,7 +84,6 @@ export function PlanPreview({
   return <BlueprintWorkflow key={plan.id} plan={plan} owner={owner} dates={dates} zone={zone} />;
 }
 
-type Owner = (role: string | null) => string;
 function blueprintGraph(plan: Blueprint | null, steps: NodeSpec[], owner: Owner, dates?: string[]) {
   const graph = project(
     plan?.id ?? "draft",
@@ -94,11 +92,8 @@ function blueprintGraph(plan: Blueprint | null, steps: NodeSpec[], owner: Owner,
       ...n,
       id: String(i),
       due: dates?.[i],
-      owner: assignees(n, owner).replaceAll(" · Unstaffed", ""),
-      unstaffed:
-        !n.members?.length &&
-        (!n.role ||
-          [n.role, ...(n.extraRoles ?? [])].every((id) => owner(id).endsWith(" · Unstaffed"))),
+      owner: owner(n),
+      unstaffed: !n.members?.length && !n.role && !n.extraRoles?.length,
     })),
   );
   steps.forEach((_, i) => {
@@ -220,7 +215,7 @@ function BlueprintWorkflow({
               <dt>Completion</dt>
               <dd>
                 {n.mode === "approval"
-                  ? `Approval by ${owner(n.approver ?? null)}`
+                  ? `Approval by ${owner({ role: n.approver ?? null })}`
                   : n.mode === "automatic"
                     ? "Automatic"
                     : "Manual"}
@@ -416,11 +411,11 @@ function Editor({
   error,
 }: {
   modal: React.RefObject<ModalHandle | null>;
-  owner: (role: string | null) => string;
+  owner: Owner;
   plan: Blueprint | null;
   duplicate?: boolean;
   roles: Role[];
-  members: Role[];
+  members: Member[];
   save: (v: unknown) => void;
   cancel: () => void;
   busy: boolean;

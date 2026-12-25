@@ -291,7 +291,7 @@ test("organisation access and shared workflow across two sessions", async ({
     // would intentionally pin the previous revision in the task editor.
     const rig = page.locator(".taskRow").filter({ hasText: "Check lighting rig" });
     await expect(rig).toHaveCount(1, { timeout: 8000 });
-    await expect(rig).toContainText("Lighting + Alex Morgan", { timeout: 8000 });
+    await expect(rig).toContainText("Lighting, Alex Morgan", { timeout: 8000 });
     await rig.locator(".openWork").click();
     await expect(page.getByRole("dialog").getByText(/assignment changed/)).toBeVisible({
       timeout: 8000,
@@ -492,10 +492,12 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
         }),
       )
       .toBe(true);
-    await expect(overview.locator(".flowGroup.checkpoint .react-flow__handle-top")).toHaveCount(1);
+    await expect(overview.locator(".react-flow__handle:visible")).toHaveCount(0);
+    await expect(overview.locator(".react-flow__edge-path").first()).toBeAttached();
     await overview.locator(".graphCanvas").screenshot({ path: info.outputPath("nested.png") });
     await page.setViewportSize({ width: 390, height: 850 });
-    await expect(overview.locator(".flowGroup.checkpoint .react-flow__handle-top")).toHaveCount(1);
+    await expect(overview.locator(".react-flow__handle:visible")).toHaveCount(0);
+    await expect(overview.locator(".react-flow__edge-path").first()).toBeAttached();
     await overview
       .locator(".graphCanvas")
       .screenshot({ path: info.outputPath("nested-mobile.png") });

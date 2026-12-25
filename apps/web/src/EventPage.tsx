@@ -367,7 +367,6 @@ export function EventPage({
             {n.owner}
             {["High", "Urgent"].includes(n.priority) && ` · ${n.priority} priority`}
             {n.claimant && ` · Claimed by ${n.claimant}`}
-            {n.people === "Unstaffed" ? " · Unstaffed" : ""}
             {n.blocked ? ` · Waiting for ${n.blockers.join(", ")}` : ""}
           </small>
         </span>
@@ -722,10 +721,7 @@ export function EventPage({
               <h2>{focus.title}</h2>
               {focus.description && <p className="stepDescription">{focus.description}</p>}
               <Badge n={focus} />
-              <p>
-                {focus.owner}
-                {focus.people && focus.people !== focus.owner ? ` · ${focus.people}` : ""}
-              </p>
+              <p>{focus.owner}</p>
               <p>
                 Due {fmt(focus.due, zone, true)} · {zone}
               </p>

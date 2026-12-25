@@ -46,7 +46,8 @@ export function project(
       if (n.pending) flags.push("Approval");
       if (n.blocked) flags.push("Blocked");
       if (n.overdue) flags.push("Overdue");
-      if (n.unstaffed || n.missingApprover) flags.push("Unassigned");
+      if ((n.unstaffed && !n.role && !n.extraRoles?.length) || n.missingApprover)
+        flags.push("Unassigned");
       if (!flags.length)
         flags.push(
           state === "template" || state === "draft"

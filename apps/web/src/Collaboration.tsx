@@ -1,3 +1,4 @@
+import type { Member } from "../../../packages/workflow/src/assignments";
 import { CompletionFieldPicker } from "./CompletionFields";
 import { SubtaskFields } from "./Subtasks";
 import { EventPrerequisites } from "./PrerequisiteTree";
@@ -83,7 +84,7 @@ export function TeamControls({
     members: task?.members,
     ...assignment,
   };
-  const team = useQuery<{ members: Person[]; roles: Person[] }>({
+  const team = useQuery<{ members: Member[]; roles: Person[] }>({
     queryKey: ["directory", show.organisation, show.id],
     queryFn: () => request("team", show.organisation),
   });

@@ -173,6 +173,10 @@
 .affected .flowNode {
   box-shadow: 0 0 0 3px #bfb7ff;
 }
+/* Keep the handle geometry for arrow endpoints in read-only views. */
+.graphCanvas .react-flow__handle:not(.connectable) {
+  visibility: hidden;
+}
 .graphCanvas .react-flow__handle {
   width: 11px;
   height: 11px;

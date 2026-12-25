@@ -1,7 +1,23 @@
+import { assignmentLabels, type Member } from "../../../packages/workflow/src/assignments";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import type { PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import type { Database } from "../../../packages/db/src";
 import { digest, fail, origin } from "./auth";
+
+export async function readAssignmentLabels(c: Pool | PoolClient, org: string) {
+  const { rows } = await c.query<{ id: string; name: string; roles: string[] | null }>(
+    `
+    select id::text, name, null::uuid[] roles from roles where org=$1
+    union all
+    select u.id, u.name, array(select role from role_memberships where org=$1 and actor=u.id)
+    from users u join memberships m on m.actor=u.id where m.org=$1`,
+    [org],
+  );
+  return assignmentLabels(
+    rows.filter((r) => !r.roles),
+    rows.filter((r): r is Member => !!r.roles),
+  );
+}
 
 export async function transaction<T>(db: Database, fn: (c: PoolClient) => Promise<T>) {
   const c = await db.$client.connect();

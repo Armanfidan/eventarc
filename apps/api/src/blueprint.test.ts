@@ -130,6 +130,7 @@ test("blueprint assignments resolve live membership once, without an implicit cr
         409,
       );
     }
+    for (const i of [0, 1, 3]) expect(before.nodes[i].owner).toBe("Person 1, Person 3, Person 2");
     expect(before.nodes[0].description).toBe("Before doors");
     expect(before.nodes[1]).toMatchObject({
       description: job.description,
@@ -176,6 +177,7 @@ test("blueprint assignments resolve live membership once, without an implicit cr
     expect((await api("workflow/blueprints"))[0].steps[1].subtasks[0].done).toBe(false);
     await api("team/members", { actor: c, permission: "member", roles: [] });
     expect((await life(3)).nodes[1].mine).toBe(false);
+    expect((await life(0)).nodes[1].owner).toBe("Person 1, Production, Person 0");
     expect((await api("workflow/inbox", undefined, 3)).messages).toHaveLength(0);
     const finish = {
       action: "complete",
