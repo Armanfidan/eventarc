@@ -4,15 +4,12 @@ export function prerequisiteOption<T extends string | number>(
   parent: T | null | undefined,
   candidate: string,
   other: T | null | undefined,
+  candidateId: T,
   kindOf: (id: T) => string | undefined,
 ) {
   if (kind === "milestone" || parent == null)
     return candidate === "milestone" || (candidate === "task" && other == null);
-  if (kind === "checkpoint")
-    return (
-      candidate === "checkpoint" ||
-      (candidate === "task" && other != null && kindOf(other) === "milestone")
-    );
   if (kindOf(parent) === "checkpoint") return candidate === "task" && parent === other;
-  return true;
+  if (candidate === "milestone") return kind === "task" && candidateId !== parent;
+  return parent === other && (candidate === "checkpoint" || candidate === "task");
 }

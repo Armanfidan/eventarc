@@ -808,6 +808,7 @@ export function EventPage({
                             focus.parent,
                             n.kind,
                             n.parent,
+                            i,
                             (id) => nodes[id]?.kind,
                           )) && (
                           <label key={n.id} className="choice">

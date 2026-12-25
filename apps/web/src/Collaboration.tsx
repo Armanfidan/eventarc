@@ -196,6 +196,7 @@ export function TeamControls({
                   parent,
                   n.kind,
                   n.parent,
+                  i,
                   (id) => life.nodes[id]?.kind,
                 ) && (
                   <label key={n.id} className="choice">

@@ -486,6 +486,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
                         parents.get(current.id),
                         n.kind,
                         parents.get(n.id),
+                        n.id,
                         (id) => byId.get(id)?.kind,
                       ) &&
                       !needs.includes(n.id),

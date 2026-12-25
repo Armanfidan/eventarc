@@ -357,6 +357,19 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
     await editor
       .getByRole("textbox", { name: "Name", exact: true, disabled: false })
       .fill("Open entrance");
+    await editor
+      .getByRole("button", { name: "Prerequisites", exact: true, disabled: false })
+      .click();
+    await expect(
+      editor.getByRole("checkbox", { name: /Final review|Review assets|Produce artwork/ }),
+    ).toHaveCount(0);
+    const group = editor.getByRole("checkbox", { name: /Announcement ready/ });
+    await group.check();
+    await expect(editor.locator(".prereqChildren input:checked:disabled")).toHaveCount(4);
+    await expect(editor.locator(".prereqChildren .prereqChildren")).toContainText("Review assets");
+    await group.uncheck();
+    await expect(editor.locator(".prereqChildren input:checked")).toHaveCount(0);
+    await click("Done");
     await click("Save draft");
     await expect(editor).toHaveCount(0);
     await page.reload();

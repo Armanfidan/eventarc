@@ -108,18 +108,21 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
     await page.getByLabel("Search workflow").fill("Work 11");
     await checkLifecycleLinks();
     await page.locator(".graphList button").first().press("Enter");
-    await page.getByLabel("New prerequisite").selectOption({ label: "Work 2 · Design" });
+    await expect(
+      page.getByLabel("New prerequisite").locator(`option[value="${second.id}"]`),
+    ).toHaveCount(0);
+    await page.getByLabel("New prerequisite").selectOption(goal.id);
     await page.getByRole("button", { name: "Add prerequisite" }).press("Enter");
-    await expect(page.getByRole("button", { name: "Remove Work 2", exact: true })).toBeVisible();
-    await expect(page.locator(".graphList button").first()).toContainText("After Work 2");
+    await expect(page.getByRole("button", { name: "Remove Work 0", exact: true })).toBeVisible();
+    await expect(page.locator(".graphList button").first()).toContainText("After Work 0");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       390,
     );
     await page.getByRole("button", { name: "Tasks", exact: true }).click();
     await page.getByPlaceholder("Search tasks").fill("Work 11");
-    await expect(page.locator(".workRow").first()).toContainText("Waiting for Work 2");
+    await expect(page.locator(".workRow").first()).toContainText("Waiting for Work 0");
     const updated = await api(`${path}/graph`);
-    const edit = { source: second.id, target: graph.nodes[11].id, revision: updated.revision };
+    const edit = { source: goal.id, target: graph.nodes[11].id, revision: updated.revision };
     await api(`${path}/dependencies`, { ...edit, revision: graph.revision }, "DELETE", 409);
     await api(`${path}/dependencies`, edit, "DELETE");
     expect((await api(`${path}/graph/tasks/${edit.target}`)).predecessors).toEqual([]);
