@@ -29,5 +29,5 @@ const result = await build({
 const file = (ext) => result.outputFiles.find((f) => f.path.endsWith(ext)).text;
 writeFileSync(
   process.argv[2],
-  `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${file(".css")} body{margin:0;padding:8px;min-width:0}.inspectOpen{display:none!important}.graphCanvas{height:60dvh}#root{min-width:0}</style><div id="root"></div><script>${file(".js").replaceAll("</script", "<\\/script")}</script>`,
+  `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${file(".css")} body{margin:0;padding:8px;min-width:0}.graphCanvas{height:60dvh}#root{min-width:0}</style><div id="root"></div><script>${file(".js").replaceAll("</script", "<\\/script")}</script>`,
 );

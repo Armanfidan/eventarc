@@ -13,10 +13,25 @@ struct Directory: Decodable { let roles, members: [Entity] }
 struct Item: Decodable, Identifiable {
   let id, title: String
   let due, people, prerequisite, description: String?
-  let done, blocked: Bool?
+  let done, blocked, overdue, mine, pending, canStart, canRelease, canComplete: Bool?
+  let kind, mode, claimant, owner, role, priority, completedBy: String?
+  let needs: [Int]?
+  let completionFields, members, extraRoles, blockers: [String]?
+  let subtasks: [Check]?
+
 }
 struct Show: Decodable, Identifiable {
-  struct Lifecycle: Decodable { let zone: String }
+  struct Lifecycle: Decodable {
+    let zone, start, state, blueprint, description, owner: String
+    let end, coverImage: String?
+    let nodes: [Item]
+    let revision: Int
+    let fields: [Field]
+    let custom: [String: Answer]
+    var active: Bool { ["active", "delivered"].contains(state) }
+    var timezone: TimeZone { TimeZone(identifier: zone) ?? .current }
+  }
+  let days: Int
   let id, name, day, venue: String
   let progress: Int?
   let draft: Bool
@@ -38,6 +53,7 @@ struct Plan: Decodable, Identifiable {
   let id, name, status: String
   let revision: Int
   let steps: [Step]
+  let fields: [Field]
 }
 
 @MainActor @Observable final class Store {
@@ -50,7 +66,13 @@ struct Plan: Decodable, Identifiable {
   var photo: UIImage?
   private let session = URLSession(configuration: .ephemeral)
 
-  func data(_ path: String, post: Bool = false) async throws -> Data {
+  var changes = 0
+  var admin: Bool {
+    account?.organisations.contains {
+      $0.id == org && ["admin", "owner"].contains($0.permission ?? "")
+    } == true
+  }
+  func data(_ path: String, post: Bool = false, body: [String: Any]? = nil) async throws -> Data {
     var request = URLRequest(url: Self.site.appending(path: "api/v1/" + path))
     let active = await cookies.allCookies().filter {
       $0.name == "eventarc_session" && $0.domain == Self.site.host()
@@ -58,7 +80,11 @@ struct Plan: Decodable, Identifiable {
     request.httpShouldHandleCookies = false
     request.allHTTPHeaderFields = HTTPCookie.requestHeaderFields(with: active)
     request.setValue(org, forHTTPHeaderField: "x-organisation")
-    if post {
+    if let body {
+      request.httpBody = try JSONSerialization.data(withJSONObject: body)
+      request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    }
+    if post || body != nil {
       request.httpMethod = "POST"
       request.setValue(Self.site.absoluteString, forHTTPHeaderField: "Origin")
     }
@@ -68,7 +94,12 @@ struct Plan: Decodable, Identifiable {
       account = nil
       throw URLError(.userAuthenticationRequired)
     }
-    guard code == 200 else { throw URLError(.badServerResponse) }
+    guard let code, (200..<300).contains(code) else {
+      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+      throw AppFailure(
+        message: object?["message"] as? String ?? "Unable to save or load data. Please refresh.")
+    }
+    if body != nil { changes += 1 }
     return data
   }
 
@@ -167,4 +198,75 @@ struct Login: UIViewRepresentable {
     return web
   }
   func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+
+struct AppFailure: LocalizedError {
+  let message: String
+  var errorDescription: String? { message }
+}
+struct Check: Decodable {
+  let title: String
+  var done: Bool
+}
+struct Field: Decodable, Identifiable {
+  let key, label, type: String
+  let required: Bool
+  let options: [String]?
+  let preset: String?
+  var id: String { key }
+  var custom: Bool {
+    !["name", "day", "time", "end", "zone", "description", "venue", "cover"].contains(key)
+  }
+}
+enum Answer: Decodable {
+  case string(String)
+  case number(Double)
+  case bool(Bool)
+  case list([String])
+  case empty
+  init(from decoder: Decoder) throws {
+    let v = try decoder.singleValueContainer()
+    if let x = try? v.decode(String.self) {
+      self = .string(x)
+    } else if let x = try? v.decode(Double.self) {
+      self = .number(x)
+    } else if let x = try? v.decode(Bool.self) {
+      self = .bool(x)
+    } else if let x = try? v.decode([String].self) {
+      self = .list(x)
+    } else {
+      self = .empty
+    }
+  }
+  var text: String {
+    switch self {
+    case .string(let s): s
+    case .number(let n): String(n)
+    case .bool(let b): b ? "true" : "false"
+    case .list(let list): list.joined(separator: ", ")
+    case .empty: ""
+    }
+  }
+}
+func instant(_ value: String?) -> Date? {
+  guard let value else { return nil }
+  return (try? Date(value, strategy: .iso8601.time(includingFractionalSeconds: true)))
+    ?? (try? Date(value, strategy: .iso8601))
+}
+func display(_ value: String?, _ zone: TimeZone) -> String {
+  guard let date = instant(value) else { return value ?? "" }
+  var style = Date.FormatStyle(date: .abbreviated, time: .shortened)
+  style.timeZone = zone
+  return date.formatted(style)
+}
+func wallTime(_ date: Date, _ zone: TimeZone, _ pattern: String) -> String {
+  let f = DateFormatter()
+  f.locale = Locale(identifier: "en_US_POSIX")
+  f.timeZone = zone
+  f.dateFormat = pattern
+  return f.string(from: date)
+}
+struct Activity: Decodable, Identifiable {
+  let id, created, name, action: String
+  let title, note: String?
 }

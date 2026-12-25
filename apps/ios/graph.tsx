@@ -11,7 +11,12 @@ Object.assign(window, {
   renderGraph(graph: Graph, zone: string) {
     root.render(
       <AppearanceProvider>
-        <Flow graph={graph} zone={zone} pick={() => {}} />
+        <Flow
+          openOnTap
+          graph={graph}
+          zone={zone}
+          pick={(id) => Reflect.get(window, "webkit")?.messageHandlers.openItem.postMessage(id)}
+        />
       </AppearanceProvider>,
     );
   },

@@ -96,7 +96,14 @@ const format = (n: Vertex, zone?: string) =>
         day: "numeric",
       })
     : "";
-export default function Flow({ graph, pick, edit, zone, template }: GraphProps) {
+export default function Flow({
+  graph,
+  pick,
+  edit,
+  zone,
+  template,
+  openOnTap,
+}: GraphProps & { openOnTap?: boolean }) {
   const { mode: theme, accent } = useAppearance();
   const colors = { ...(theme === "dark" ? darkColors : lightColors), requires: accent[theme] };
   const [mode, setMode] = useState(0),
@@ -263,7 +270,10 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       count: totals.get(n.id) ?? 0,
       editing,
       date: format(n, zone),
-      choose: () => choose(n.id),
+      choose: () => {
+        choose(n.id);
+        if (openOnTap && n.kind !== "anchor") pick(n.id);
+      },
     };
     const instances = copies?.get(n.id) ?? [{ id: n.id, position, name: undefined }];
     return instances.map(({ id, position, name }, index) => {
