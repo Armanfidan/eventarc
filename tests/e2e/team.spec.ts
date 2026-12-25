@@ -172,9 +172,13 @@ test("organisation access and shared workflow across two sessions", async ({
     const popup = sam.getByRole("dialog", { name: "Produce artwork" });
     await trigger.click();
     await expect(popup).toBeVisible();
+    const sourceRow = sam.locator(".personalRow").filter({ has: trigger });
+    await expect(sourceRow).toHaveCSS("opacity", "0");
+    await expect(popup).toHaveCSS("opacity", "1");
     await expect(sam).toHaveURL(`/${id}/work`);
     await popup.getByRole("button", { name: "Close", exact: true }).click();
     await expect(trigger).toBeFocused();
+    await expect(sourceRow).toHaveCSS("opacity", "1");
     await trigger.press("Enter");
     await expect(popup).toBeVisible();
     await sam.mouse.click(8, 8);
@@ -182,7 +186,23 @@ test("organisation access and shared workflow across two sessions", async ({
     await trigger.click();
     await sam.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
+    const frozen =
+      testInfo.project.name === "chromium"
+        ? await sam.addStyleTag({
+            content: `
+      ::view-transition-group(arc-popup){animation-play-state:paused;animation-delay:-72ms}
+      ::view-transition-old(arc-popup){animation-play-state:paused;animation-delay:-17ms}`,
+          })
+        : null;
     await trigger.click();
+    await expect(sourceRow).toHaveCSS("opacity", "0");
+    if (frozen) {
+      await sam.screenshot({ path: testInfo.outputPath("morph.png") });
+      await frozen.evaluate((tag) => {
+        tag.parentNode?.removeChild(tag);
+      });
+    }
+    await expect(popup).not.toHaveAttribute("data-morph", "surface");
     await sam.screenshot({ path: testInfo.outputPath("popup.png") });
     await popup.getByRole("link", { name: "Show in project" }).click();
     await expect(sam).toHaveURL(/events\/[^?]+\?task=/);
@@ -406,6 +426,8 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
       390,
     );
     await page.getByText("Edit draft", { exact: true }).click();
+    await expect(overview).toHaveCSS("opacity", "0");
+    await expect(editor).toHaveCSS("opacity", "1");
     await editor.locator("summary").filter({ hasText: "Ticket link" }).click();
     await expect(editor.locator(".fieldRow[open]").getByLabel("Field label")).toHaveValue(
       "Ticket link",

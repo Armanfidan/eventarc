@@ -133,3 +133,67 @@ dialog.discardDialog[open] {
     animation: none;
   }
 }
+
+/* Only the shared surface is captured. The live page retains its backdrop blur. */
+:root:has([data-morph="surface"]) {
+  view-transition-name: none;
+}
+[data-morph="surface"] {
+  view-transition-name: arc-popup;
+}
+[data-morph="hidden"],
+dialog[data-morph="hidden"]::backdrop {
+  opacity: 0;
+}
+:root:has([data-morph="surface"])::view-transition,
+::view-transition-group(arc-popup),
+::view-transition-image-pair(arc-popup),
+::view-transition-old(arc-popup),
+::view-transition-new(arc-popup) {
+  pointer-events: none;
+}
+::view-transition-group(arc-popup) {
+  animation-duration: 350ms;
+  animation-timing-function: cubic-bezier(0.22, 0.78, 0.22, 1);
+  overflow: clip;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 16px 55px #18204025;
+}
+::view-transition-image-pair(arc-popup) {
+  isolation: isolate;
+}
+::view-transition-old(arc-popup),
+::view-transition-new(arc-popup) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: top left;
+  mix-blend-mode: normal;
+  animation: none;
+}
+::view-transition-old(arc-popup) {
+  z-index: 1;
+  background: white;
+  animation: replace-content 160ms 55ms ease-in-out both;
+}
+@keyframes replace-content {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.personal .panel:has(> .personalRow:only-child[data-morph="hidden"]) {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Include the panel gutters in the task's snapshot so text stays inset. */
+.personal .panel > .personalRow[data-morph="surface"] {
+  margin-inline: -22px;
+  padding-inline: 22px;
+}

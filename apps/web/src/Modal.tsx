@@ -42,6 +42,40 @@ function origin(dialog: HTMLDialogElement, source: Element | null) {
     : "translateY(10px) scale(.98)";
 }
 
+// Capture the actual card and dialog as two states of one surface. Keeping
+// the source in layout preserves scroll position and the return focus target.
+function morph(
+  dialog: HTMLDialogElement,
+  source: HTMLElement,
+  closing: boolean,
+  done?: () => void,
+) {
+  const from = closing ? dialog : source,
+    to = closing ? source : dialog;
+  let cancelled = false;
+  from.dataset.morph = "surface";
+  to.dataset.morph = "hidden";
+  const transition = document.startViewTransition(() => {
+    if (cancelled) return;
+    from.dataset.morph = "hidden";
+    to.dataset.morph = "surface";
+  });
+  function settle() {
+    from.dataset.morph = "hidden";
+    delete to.dataset.morph;
+  }
+  transition.finished.then(() => {
+    if (cancelled) return;
+    settle();
+    done?.();
+  });
+  return () => {
+    cancelled = true;
+    transition.skipTransition();
+    settle();
+  };
+}
+
 function outside(e: MouseEvent<HTMLDialogElement>) {
   if (e.target !== e.currentTarget) return false;
   const { left, right, top, bottom } = e.currentTarget.getBoundingClientRect();
@@ -61,7 +95,8 @@ type Props = ComponentPropsWithoutRef<"dialog"> & {
 
 export function Modal({ children, onDismiss, dirty, ref, ...props }: Props) {
   const panel = useRef<HTMLDialogElement>(null);
-  const source = useRef<Element | null>(null);
+  const source = useRef<HTMLElement | null>(null);
+  const cancelMorph = useRef<(() => void) | null>(null);
   const animation = useRef<Animation | null>(null);
   const fields = useRef(new WeakMap<Field, ReturnType<typeof value>>());
   const touched = useRef(new Set<Field>());
@@ -73,17 +108,27 @@ export function Modal({ children, onDismiss, dirty, ref, ...props }: Props) {
     if (!dialog) return;
     const button = trigger ?? document.activeElement?.closest("button");
     source.current =
-      button?.closest(".planGrid article, .personalRow, .workRow, .card, .goal, .track") ??
+      button?.closest<HTMLElement>(
+        ".planGrid article, .personalRow, .workRow, .card, .goal, .track",
+      ) ??
       button ??
       null;
     dialog.showModal();
-    if (!reducedMotion()) {
+    const card = source.current;
+    if (card?.isConnected && !card.contains(dialog) && !reducedMotion()) {
+      if (typeof document.startViewTransition === "function") {
+        cancelMorph.current = morph(dialog, card, false);
+      } else {
+        card.dataset.morph = "hidden";
+        animation.current = dialog.animate(
+          [{ transform: origin(dialog, card) }, { transform: "none" }],
+          { duration: 300, easing: "cubic-bezier(.2,.8,.25,1)" },
+        );
+      }
+    } else if (!reducedMotion()) {
       animation.current = dialog.animate(
-        [
-          { transform: origin(dialog, source.current), opacity: 0.15 },
-          { transform: "none", opacity: 1 },
-        ],
-        { duration: 280, easing: "cubic-bezier(.2,.8,.25,1)" },
+        [{ transform: origin(dialog, null) }, { transform: "none" }],
+        { duration: 220, easing: "ease-out" },
       );
     }
     // Team and blueprint options can arrive after the dialog opens.
@@ -98,6 +143,9 @@ export function Modal({ children, onDismiss, dirty, ref, ...props }: Props) {
     return () => {
       observer.disconnect();
       animation.current?.cancel();
+      cancelMorph.current?.();
+      if (card) delete card.dataset.morph;
+      delete dialog.dataset.morph;
       dialog.close();
     };
   }, []);
@@ -107,17 +155,24 @@ export function Modal({ children, onDismiss, dirty, ref, ...props }: Props) {
     if (!dialog || dialog.dataset.closing) return;
     dialog.dataset.closing = "true";
     if (reducedMotion()) return after();
+    cancelMorph.current?.();
+    const card = source.current;
+    if (
+      card?.isConnected &&
+      card.dataset.morph === "hidden" &&
+      typeof document.startViewTransition === "function"
+    ) {
+      cancelMorph.current = morph(dialog, card, true, after);
+      return;
+    }
     const current = getComputedStyle(dialog);
-    const start = { transform: current.transform, opacity: current.opacity };
+    const start = { transform: current.transform };
     animation.current?.cancel();
-    animation.current = dialog.animate(
-      [start, { transform: origin(dialog, source.current), opacity: 0 }],
-      {
-        duration: 200,
-        easing: "cubic-bezier(.4,0,.7,1)",
-        fill: "forwards",
-      },
-    );
+    animation.current = dialog.animate([start, { transform: origin(dialog, source.current) }], {
+      duration: 200,
+      easing: "cubic-bezier(.4,0,.7,1)",
+      fill: "forwards",
+    });
     animation.current.onfinish = () => {
       if (dialog.isConnected) after();
     };
