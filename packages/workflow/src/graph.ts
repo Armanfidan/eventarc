@@ -1,0 +1,136 @@
+import { visibleNeeds } from "./editor";
+import type { NodeSpec, Work } from "./plan";
+
+export type Item = NodeSpec & Partial<Work> & { id: string; owner: string };
+export type Vertex = {
+  id: string;
+  title: string;
+  kind: string;
+  owner: string;
+  flags: string[];
+  due: string | null;
+  gate: string;
+  rule: string;
+  editable: boolean;
+};
+export type Relation = "contains" | "requires" | "deadline" | "completion" | "stage";
+export type Arc = { source: string; target: string; kind: Relation };
+export type Graph = {
+  schemaVersion: 1;
+  id: string;
+  revision: number;
+  nodes: Vertex[];
+  edges: Arc[];
+};
+
+export function project(
+  id: string,
+  revision: number,
+  items: Item[],
+  state = "template",
+  start?: string,
+  end?: string | null,
+): Graph {
+  const edges: Arc[] = [];
+  const link = (source: string, target: string, kind: Relation) =>
+    edges.push({ source, target, kind });
+  const conception = `${id}:conception`,
+    delivery = `${id}:delivery`,
+    closure = `${id}:closure`;
+  const reduced = visibleNeeds(items);
+  const nodes: Vertex[] = items.map((n, i) => {
+    const flags: string[] = [];
+    if (n.done) flags.push("Complete");
+    else {
+      if (n.review) flags.push("Review");
+      if (n.pending) flags.push("Approval");
+      if (n.blocked) flags.push("Blocked");
+      if (n.overdue) flags.push("Overdue");
+      if (n.unstaffed || n.missingApprover) flags.push("Unassigned");
+      if (!flags.length)
+        flags.push(
+          state === "template" || state === "draft"
+            ? "Planned"
+            : state === "cancelled"
+              ? "Cancelled"
+              : state === "closed"
+                ? "Closed"
+                : "Ready",
+        );
+    }
+    const parent = n.parent === null ? null : items[n.parent];
+    if (parent) {
+      link(parent.id, n.id, "contains");
+      if (n.required) link(n.id, parent.id, "completion");
+    }
+    for (const j of reduced[i]) if (items[j]) link(items[j].id, n.id, "requires");
+    const base = typeof n.anchor === "number" ? items[n.anchor] : null;
+    if (!n.override && n.anchor !== "fixed") link(base?.id ?? delivery, n.id, "deadline");
+    if (n.required) link(n.id, n.gate === "closure" ? closure : delivery, "completion");
+    const rule = n.override
+      ? "Overridden deadline"
+      : n.anchor === "fixed"
+        ? "Fixed deadline"
+        : `${n.offset > 0 ? "+" : ""}${n.offset} ${n.unit} from ${base?.title ?? `event ${n.anchor}`}`;
+    return {
+      id: n.id,
+      title: n.title || "Untitled",
+      kind: n.kind,
+      owner: n.owner,
+      flags,
+      due: n.due ?? n.fixed ?? null,
+      gate: n.gate,
+      rule,
+      editable: state === "template" || (!n.completedAt && ["active", "delivered"].includes(state)),
+    };
+  });
+  const incoming = new Set(edges.filter(isExecution).map((e) => e.target));
+  for (const n of nodes)
+    if (!incoming.has(n.id)) link(n.gate === "closure" ? delivery : conception, n.id, "stage");
+  link(conception, delivery, "stage");
+  link(delivery, closure, "stage");
+  for (const [key, title, done] of [
+    [conception, "Conception", true],
+    [delivery, "Delivery", ["delivered", "closed"].includes(state)],
+    [closure, "Closure", state === "closed"],
+  ] as const) {
+    nodes.push({
+      id: key,
+      title,
+      kind: "anchor",
+      owner: "Event",
+      gate: key === closure ? "closure" : "delivery",
+      flags: [
+        state === "template"
+          ? "Stage"
+          : done
+            ? "Complete"
+            : state === "cancelled"
+              ? "Cancelled"
+              : "Planned",
+      ],
+      due: key === delivery ? (start ?? null) : null,
+      rule: key === delivery && end ? `Event ends ${end}` : "",
+      editable: false,
+    });
+  }
+  return { schemaVersion: 1, id, revision, nodes, edges };
+}
+export function isExecution(e: Arc) {
+  return e.kind === "requires" || e.kind === "completion";
+}
+export function trace(graph: Graph, id: string) {
+  const out = new Map<string, string[]>();
+  const predecessors = new Set<string>();
+  for (const e of graph.edges.filter(isExecution)) {
+    if (e.target === id) predecessors.add(e.source);
+    const list = out.get(e.source) ?? [];
+    list.push(e.target);
+    out.set(e.source, list);
+  }
+  const successors = new Set(out.get(id));
+  const impact = new Set(successors);
+  for (const key of impact) for (const next of out.get(key) ?? []) impact.add(next);
+  impact.delete(id);
+  return { predecessors: [...predecessors], successors: [...successors], impact: [...impact] };
+}

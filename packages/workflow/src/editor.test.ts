@@ -1,0 +1,56 @@
+import { expect, test } from "vitest";
+import { moveStep, ready } from "./editor";
+import { project, trace } from "./graph";
+import { normalize, validate } from "./plan";
+
+const steps = ["Production", "A", "B", "C", "Finance"].map((title, i) =>
+  normalize(
+    {
+      title,
+      role: null,
+      kind: i === 0 || i === 4 ? "milestone" : "task",
+      mode: "manual",
+      offset: 0,
+      parent: i === 0 || i === 4 ? null : 0,
+      needs: i === 3 ? [1, 2] : i === 2 ? [1] : [],
+      anchor: i === 3 ? 1 : "start",
+    },
+    i,
+  ),
+);
+test("the lifecycle hides implied edges without rewriting stored prerequisites", () => {
+  const graph = project(
+    "test",
+    1,
+    steps.map((n) => ({ ...n, id: n.title, owner: "Unassigned" })),
+  );
+  expect(
+    graph.edges.filter((e) => e.kind === "requires" && e.target === "C").map((e) => e.source),
+  ).toEqual(["B"]);
+  expect(trace(graph, "A").impact).toContain("C");
+  expect(steps[3].needs).toEqual([1, 2]);
+  expect(
+    graph.edges.some((e) => e.kind === "deadline" && e.target === "C" && e.source === "A"),
+  ).toBe(true);
+});
+test("dragging groups and tasks preserves parents, dependencies, expansion and date anchors", () => {
+  const first = moveStep(steps, 4, 0, [0, 3]);
+  expect(first?.expanded).toEqual([1, 4]);
+  const second = moveStep(first?.steps ?? [], 4, 2, []);
+  const result = validate(second?.steps ?? []);
+  expect(result.map((n) => n.title)).toEqual(["Finance", "Production", "C", "A", "B"]);
+  expect(result[2]).toMatchObject({ parent: 1, needs: [3, 4], anchor: 3 });
+  expect(moveStep(result, 2, 0, [], true)?.steps.at(-1)).toMatchObject({ title: "C", parent: 0 });
+});
+test("prerequisite choices exclude incomplete entries", () => {
+  for (const change of [
+    { title: " " },
+    { title: "Untitled" },
+    { anchor: "fixed" as const },
+    { mode: "approval" as const },
+    { offset: NaN },
+  ]) {
+    expect(ready([{ ...steps[1], ...change }], 0)).toBe(false);
+  }
+  expect(ready(steps, 2)).toBe(true);
+});
