@@ -58,9 +58,29 @@ for (const width of [1360, 390]) {
       await page.getByLabel("Lifecycle range").selectOption("full");
       await expect(page.getByRole("button", { name: "End", exact: true })).toHaveCount(1);
       const connectors = page.locator(".graphCanvas .react-flow__edge-path");
-      await expect(connectors.first()).toBeVisible();
-      const count = 8; // Full Afterglow milestone graph, after the range switch.
-      await expect(connectors).toHaveCount(count);
+      async function checkConnectors() {
+        // Event Complete replaces the direct cross-stage prerequisite arrow.
+        await expect(connectors).toHaveCount(7);
+        // A perfectly vertical SVG path has a zero-width bounding box.
+        await expect
+          .poll(() =>
+            connectors.evaluateAll(
+              (paths) =>
+                paths.filter((path) => {
+                  const style = getComputedStyle(path);
+                  return (
+                    path instanceof SVGPathElement &&
+                    path.getTotalLength() > 0 &&
+                    style.visibility === "visible" &&
+                    style.stroke !== "none" &&
+                    style.display !== "none"
+                  );
+                }).length,
+            ),
+          )
+          .toBe(7);
+      }
+      await checkConnectors();
       const expand = page.getByRole("button", { name: "Expand lifecycle" });
       await expand.click();
       const fullscreen = page.locator(".graphUI:popover-open");
@@ -69,14 +89,13 @@ for (const width of [1360, 390]) {
       await fullscreen.evaluate((el) =>
         Promise.allSettled(el.getAnimations().map((a) => a.finished)),
       );
-      await expect(connectors).toHaveCount(count);
-      await expect(connectors.first()).toBeVisible();
+      await checkConnectors();
       await page.screenshot({ path: testInfo.outputPath("expanded.png") });
       if (width === 390) await page.getByRole("button", { name: "Restore lifecycle" }).click();
       else await page.keyboard.press("Escape");
       await expect(fullscreen).toHaveCount(0);
       await expect(expand).toBeFocused();
-      await expect(connectors).toHaveCount(count);
+      await checkConnectors();
       await page.getByRole("button", { name: "Role lanes" }).click();
       await page.getByLabel("Graph status").selectOption("Blocked");
       await expect(page.locator(".flowNode").first()).toContainText("Blocked");
