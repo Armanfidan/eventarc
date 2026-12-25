@@ -1,3 +1,4 @@
+import { freshSubtasks, subtaskList } from "./subtasks";
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { PoolClient } from "pg";
@@ -32,6 +33,7 @@ const idx = { type: "integer", minimum: 0, maximum: 199 };
 const step = {
   ...object({
     title: label,
+    subtasks: subtaskList,
     description: { type: "string", maxLength: 4000 },
     extraRoles: { type: "array", items: uuid, uniqueItems: true, maxItems: 100 },
     members: { type: "array", items: uuid, uniqueItems: true, maxItems: 100 },
@@ -127,7 +129,7 @@ export function workflow(app: FastifyInstance, db: Database) {
         const { name, steps, base } = req.body;
         let nodes: ReturnType<typeof validate>;
         try {
-          nodes = validate(steps);
+          nodes = validate(steps.map((s) => ({ ...s, subtasks: freshSubtasks(s.subtasks) })));
           checkFields(req.body.fields ?? []);
         } catch (err) {
           return fail(400, (err as Error).message);

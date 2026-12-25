@@ -1,0 +1,86 @@
+.subtasks {
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8f9fd;
+  font-size: 14px;
+  grid-column: 1 / -1;
+}
+.subtasks .todoHeading,
+.subtasks .todoLine,
+.subtasks .todoLine label,
+.subtasks button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.subtasks .todoHeading {
+  justify-content: space-between;
+}
+.subtasks .todoHeading span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.subtasks .todoLine {
+  margin: 6px 0 0;
+  padding: 0;
+}
+.subtasks .todoLine label {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: inherit;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.subtasks .todoLine input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.subtasks input:checked + span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.subtasks .todoLine input[type="text"] {
+  margin: 0;
+  min-width: 0;
+  flex: 1;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  background: white;
+}
+.subtasks button {
+  padding: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+  border-radius: 6px;
+}
+.drawer .subtasks button:not(.close) {
+  margin: 0;
+}
+.subtasks button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.subtasks .todoLine:has(input[type="checkbox"]) {
+  min-height: 28px;
+}
+.subtasks button:hover:not(:disabled) {
+  background: #eeecff;
+}
+.subtasks > button {
+  margin-top: 6px;
+}
+.compactTodos {
+  position: relative;
+  margin: 10px 0 0;
+  font-size: 13px;
+  padding: 8px 10px;
+}

@@ -55,6 +55,7 @@ test("blueprint assignments resolve live membership once, without an implicit cr
     ]);
     const job = {
       title: "Rig",
+      subtasks: [{ title: "Check cables", done: true }],
       offset: -1,
       role: lighting,
       extraRoles: [production],
@@ -144,6 +145,25 @@ test("blueprint assignments resolve live membership once, without an implicit cr
     );
     const after = await life(0);
     for (const i of [0, 1, 3]) expect(after.nodes[i].members).toEqual([a, owner]);
+    expect(after.nodes[1].subtasks).toEqual([{ title: "Check cables", done: false }]);
+    const update = {
+      action: "subtasks",
+      item: after.nodes[1].id,
+      event,
+      revision: after.revision,
+      subtasks: job.subtasks,
+    };
+    await api("workflow/action", update, 2, 403);
+    await api("workflow/action", { ...update, item: after.nodes[0].id }, 0, 400);
+    await api("workflow/action", { ...update, subtasks: [{ title: " ", done: true }] }, 1, 400);
+    await api("workflow/action", update, 1);
+    await api("workflow/action", update, 1, 409);
+    const changed = await life(0);
+    expect(changed.nodes).toHaveLength(4);
+    expect(changed.nodes[1]).toMatchObject({ done: false, subtasks: job.subtasks });
+    const graph = await api(`workflow/events/${event}/graph`);
+    expect(JSON.stringify(graph)).not.toContain("Check cables");
+    expect((await api("workflow/blueprints"))[0].steps[1].subtasks[0].done).toBe(false);
     await api("team/members", { actor: c, permission: "member", roles: [] });
     expect((await life(3)).nodes[1].mine).toBe(false);
     expect((await api("workflow/inbox", undefined, 3)).messages).toHaveLength(0);

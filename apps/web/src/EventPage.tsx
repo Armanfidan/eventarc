@@ -1,3 +1,4 @@
+import { Subtasks } from "./Subtasks";
 import { EventPrerequisites } from "./PrerequisiteTree";
 import { Temporal } from "@js-temporal/polyfill";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -238,7 +239,7 @@ export function EventPage({
           }),
     onSuccess: async (_, variables) => {
       await client.invalidateQueries({ queryKey: ["events"] });
-      if (["claim", "release", "ping", "comment", "assign"].includes(variables.name)) {
+      if (["claim", "release", "ping", "comment", "assign", "subtasks"].includes(variables.name)) {
         freeze(snapshot + 1);
         if (["ping", "comment"].includes(variables.name))
           document.querySelector<HTMLFormElement>(".drawer .discussion")?.reset();
@@ -725,6 +726,22 @@ export function EventPage({
                     : `${focus.offset} ${focus.unit} from ${typeof focus.anchor === "number" ? nodes[focus.anchor].title : `event ${focus.anchor}`}`}
                 {focus.duration ? ` · ${focus.duration} min estimated` : ""}
               </p>
+              {focus.kind === "task" && (
+                <Subtasks
+                  key={focus.id}
+                  items={focus.subtasks ?? []}
+                  busy={props.busy}
+                  save={
+                    active && !focus.done && !focus.pending && (admin || focus.mine)
+                      ? (subtasks, success) =>
+                          action.mutate(
+                            { name: "subtasks", data: { item: focus.id, subtasks } },
+                            { onSuccess: success },
+                          )
+                      : undefined
+                  }
+                />
+              )}
               {focus.legacyOwner && <p>Original checklist owner · {String(focus.legacyOwner)}</p>}
               {focus.blockerIds.map((id, i) => (
                 <button type="button" key={id} className="waitingLink" onClick={() => pick(id)}>

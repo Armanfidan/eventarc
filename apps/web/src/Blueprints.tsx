@@ -226,6 +226,18 @@ function BlueprintWorkflow({
                     : "Manual"}
               </dd>
             </div>
+            {!!n.subtasks?.length && (
+              <div className="stepDescription">
+                <dt>Subtasks</dt>
+                <dd>
+                  <ul>
+                    {n.subtasks.map((s, i) => (
+                      <li key={i}>{s.title}</li>
+                    ))}
+                  </ul>
+                </dd>
+              </div>
+            )}
             {n.description && (
               <div className="stepDescription">
                 <dt>Description</dt>
@@ -454,17 +466,19 @@ function Editor({
             setInvalid(
               !n.title.trim() || /^untitled/i.test(n.title)
                 ? "Give each workflow item a name."
-                : n.mode === "approval" && !n.approver
-                  ? `Choose an approver for ${n.title}.`
-                  : n.anchor === "fixed" && !n.fixed
-                    ? `Set the deadline for ${n.title}.`
-                    : n.mode === "automatic" &&
-                        !n.needs.length &&
-                        !steps.some((c) => c.parent === missing && c.required)
-                      ? "Add a required child or prerequisite to " +
-                        n.title +
-                        ", or choose manual completion."
-                      : `Check the timing for ${n.title}.`,
+                : n.subtasks?.some((s) => !s.title.trim())
+                  ? "Name or remove the empty subtask."
+                  : n.mode === "approval" && !n.approver
+                    ? `Choose an approver for ${n.title}.`
+                    : n.anchor === "fixed" && !n.fixed
+                      ? `Set the deadline for ${n.title}.`
+                      : n.mode === "automatic" &&
+                          !n.needs.length &&
+                          !steps.some((c) => c.parent === missing && c.required)
+                        ? "Add a required child or prerequisite to " +
+                          n.title +
+                          ", or choose manual completion."
+                        : `Check the timing for ${n.title}.`,
             );
             reveal(missing);
             return;

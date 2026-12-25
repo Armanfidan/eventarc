@@ -116,6 +116,10 @@ test("organisation access and shared workflow across two sessions", async ({
     await page.screenshot({ path: testInfo.outputPath("workflow-list.png") });
     for (const summary of await editor.locator(".step-task > .stepSummary").all()) {
       await summary.click();
+      if ((await summary.textContent())?.includes("Produce artwork")) {
+        await editor.getByRole("button", { name: "Add subtask" }).click();
+        await editor.getByLabel("Subtask 1", { exact: true }).fill("Check logo");
+      }
       await editor.getByRole("button", { name: "Assignees" }).click();
       await editor.getByRole("checkbox", { name: "Lighting" }).check();
       await editor.getByRole("button", { name: "Done", exact: true }).click();
@@ -135,6 +139,7 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect(page.locator(".flowNode")).toHaveCount(4);
     await page.getByRole("button", { name: "Full workflow" }).click();
     await expect(page.locator(".flowNode")).toHaveCount(6);
+    await expect(editor.locator(".graphUI")).not.toContainText("Check logo");
     await editor.getByRole("button", { name: "Expand lifecycle" }).click();
     await expect(editor.locator(".graphUI:popover-open")).toBeVisible();
     await page.keyboard.press("Escape");
@@ -175,8 +180,18 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect(sam.getByText("Waiting for Produce artwork →")).toBeVisible();
     const trigger = sam.getByRole("button", { name: "Produce artwork", exact: true });
     const popup = sam.getByRole("dialog", { name: "Produce artwork" });
+    const logo = sam.getByRole("checkbox", { name: "Check logo" });
+    await logo.click();
+    await expect(logo).toBeChecked();
+    await expect(sam.getByText("1 of 1 done")).toBeVisible();
+    await sam.reload();
+    await expect(logo).toBeChecked();
     await trigger.click();
     await expect(popup).toBeVisible();
+    await popup.getByLabel("New subtask").fill("Export print file");
+    await popup.getByRole("button", { name: "Add subtask" }).click();
+    await expect(popup.getByText("1 of 2 done")).toBeVisible();
+    await expect(popup.getByLabel("New subtask")).toHaveValue("");
     const sourceRow = sam.locator(".personalRow").filter({ has: trigger });
     await expect(sourceRow).toHaveCSS("opacity", "0");
     await expect(popup).toHaveCSS("opacity", "1");
@@ -214,12 +229,22 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect(
       sam.getByRole("dialog").getByRole("heading", { name: "Produce artwork" }),
     ).toBeVisible();
+    const drawer = sam.getByRole("dialog");
+    await expect(drawer.getByRole("checkbox", { name: "Check logo" })).toBeChecked();
+    await drawer.getByRole("button", { name: "Edit Export print file" }).click();
+    await drawer.getByLabel("Edit subtask").fill("Export PDF");
+    await drawer.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(drawer.getByRole("checkbox", { name: "Export PDF" })).toBeEnabled();
+    await drawer.getByRole("button", { name: "Remove Export PDF" }).click();
+    await expect(drawer.getByText("1 of 1 done")).toBeVisible();
     await sam.getByText("Complete task", { exact: true }).click();
     await expect(page.getByText("1 of 2 required tasks complete")).toBeVisible({ timeout: 8000 });
     await page.getByRole("button", { name: "Approve artwork", exact: true }).click();
     await expect(sam.getByText("2 of 2 required tasks complete")).toBeAttached({ timeout: 8000 });
     await sam.getByRole("button", { name: "Add task" }).click();
     await sam.getByLabel("Task title").fill("Check lighting rig");
+    await sam.getByRole("dialog").getByRole("button", { name: "Add subtask", exact: true }).click();
+    await sam.getByLabel("Subtask 1", { exact: true }).fill("Test dimmer");
     const requires = sam
       .getByRole("dialog")
       .locator("details")
@@ -238,6 +263,7 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect(sam.getByRole("dialog")).toHaveCount(0);
     await sam.getByRole("link", { name: /My work/ }).click();
     await expect(sam).toHaveURL(`/${id}/work`);
+    await expect(sam.getByRole("checkbox", { name: "Test dimmer" })).toBeVisible();
     await sam
       .locator(".taskRow .openWork")
       .filter({ hasText: "Check lighting rig" })

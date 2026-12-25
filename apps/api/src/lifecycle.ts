@@ -1,3 +1,4 @@
+import { freshSubtasks, subtaskList } from "./subtasks";
 import { randomUUID } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -21,6 +22,7 @@ import {
   schedule,
   validate,
   type Work,
+  type Subtask,
 } from "../../../packages/workflow/src/plan";
 import { admin, fail } from "./auth";
 import { imageInput, saveCover } from "./profile";
@@ -296,6 +298,7 @@ export async function workspace(db: Database, req: FastifyRequest) {
   });
 }
 type Command = {
+  subtasks?: Subtask[];
   event: string;
   action: string;
   source?: string;
@@ -356,7 +359,7 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
       fail(404, "Active event required");
     if (["closed", "cancelled"].includes(row.state)) fail(409, "Event finished");
     if (
-      ["add", "assign", "handover", "details", "claim", "release"].includes(action) &&
+      ["add", "assign", "handover", "details", "claim", "release", "subtasks"].includes(action) &&
       cmd.revision === undefined
     )
       fail(400, "Revision required");
@@ -436,6 +439,7 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
         const spec = {
           title: cmd.title.trim(),
           description: cmd.description ?? "",
+          subtasks: freshSubtasks(cmd.subtasks),
           role,
           kind: "task" as const,
           offset: 0,
@@ -554,7 +558,18 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
     } else {
       const n = nodes.find((n) => n.id === item);
       if (!n) return fail(404, "Unknown item");
-      if (action === "claim" || action === "release") {
+      if (action === "subtasks") {
+        if (n.kind !== "task" || !cmd.subtasks)
+          fail(400, "Choose a task and provide its checklist");
+        if (!n.mine) admin(req);
+        if (n.done || n.pending) fail(409, "Choose an open task");
+        const items = cmd.subtasks.map((s) => ({ ...s, title: s.title.trim() }));
+        await c.query(
+          "update work_items set spec=jsonb_set(spec,'{subtasks}',$4::jsonb) where org=$1 and event=$2 and id=$3",
+          [...args, item, JSON.stringify(items)],
+        );
+        await track("subtasks.updated", item);
+      } else if (action === "claim" || action === "release") {
         if (!n.mine || n.mode === "automatic" || n.done || n.pending)
           fail(403, "Open assignment required");
         if (action === "claim" ? !!n.claimant : !n.claimedByMe) fail(409, "Claim changed");
@@ -701,6 +716,7 @@ export function registerLifecycle(app: FastifyInstance, db: Database) {
         type: "string",
         enum: [
           "add",
+          "subtasks",
           "assign",
           "handover",
           "claim",
@@ -719,6 +735,7 @@ export function registerLifecycle(app: FastifyInstance, db: Database) {
           "reopen",
         ],
       },
+      subtasks: subtaskList,
       role: uuid,
       extraRoles: { type: "array", items: uuid, uniqueItems: true, maxItems: 100 },
       extraPeople: { type: "array", items: uuid, uniqueItems: true, maxItems: 100 },

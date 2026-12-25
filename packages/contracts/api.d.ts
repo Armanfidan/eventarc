@@ -489,7 +489,11 @@ export interface paths {
                         item?: string;
                         revision?: number;
                         /** @enum {string} */
-                        action: "add" | "assign" | "handover" | "claim" | "release" | "comment" | "ping" | "details" | "deliver" | "close" | "cancel" | "reschedule" | "dependencies" | "complete" | "approve" | "reject" | "reopen";
+                        action: "add" | "subtasks" | "assign" | "handover" | "claim" | "release" | "comment" | "ping" | "details" | "deliver" | "close" | "cancel" | "reschedule" | "dependencies" | "complete" | "approve" | "reject" | "reopen";
+                        subtasks?: {
+                            title: string;
+                            done: boolean;
+                        }[];
                         /** Format: uuid */
                         role?: string;
                         extraRoles?: string[];
@@ -709,6 +713,10 @@ export interface paths {
                         base: string | null;
                         steps: {
                             title: string;
+                            subtasks?: {
+                                title: string;
+                                done: boolean;
+                            }[];
                             description?: string;
                             extraRoles?: string[];
                             members?: string[];

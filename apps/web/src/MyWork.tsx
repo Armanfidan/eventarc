@@ -1,6 +1,7 @@
+import { Subtasks } from "./Subtasks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Life } from "../../../packages/workflow/src/plan";
+import type { Life, Subtask } from "../../../packages/workflow/src/plan";
 import type { Show } from "./api";
 import { EventPage } from "./EventPage";
 import { request } from "./Team";
@@ -34,6 +35,22 @@ export function MyWork({
   me: string;
 }) {
   const client = useQueryClient();
+  const checklist = useMutation({
+    mutationFn: ({
+      event,
+      life,
+      task,
+      items,
+    }: (typeof work.tasks)[number] & { items: Subtask[] }) =>
+      request("workflow/action", event.organisation, {
+        event: event.id,
+        item: task.id,
+        revision: life.revision,
+        action: "subtasks",
+        subtasks: items,
+      }),
+    onSettled: () => client.invalidateQueries({ queryKey: ["events"] }),
+  });
   const seen = useMutation({
     mutationFn: ({ event, id }: (typeof work.pings)[number]) =>
       request("workflow/seen", event.organisation, { id }),
@@ -114,6 +131,19 @@ export function MyWork({
                         {task.review && " · Needs review"}
                         {task.pending && task.canApprove && " · Your decision"}
                       </small>
+                      <Subtasks
+                        compact
+                        items={task.subtasks ?? []}
+                        busy={checklist.isPending}
+                        save={
+                          !task.pending && (task.mine || admin)
+                            ? (items) => checklist.mutate({ task, event, life, items })
+                            : undefined
+                        }
+                      />
+                      {checklist.error && checklist.variables?.task.id === task.id && (
+                        <p role="alert">{checklist.error.message}</p>
+                      )}
                       {task.blockerIds.map((id, i) => (
                         <button
                           type="button"

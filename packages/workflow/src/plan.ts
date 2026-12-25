@@ -19,7 +19,9 @@ export type Field = {
   required: boolean;
   options: string[];
 };
+export type Subtask = { title: string; done: boolean };
 export type Step = {
+  subtasks?: Subtask[];
   description?: string;
   extraRoles?: string[];
   members?: string[];
@@ -111,6 +113,7 @@ export function validate(steps: Step[]) {
   if (!nodes.some((n) => n.kind === "task")) throw Error("Add a task");
   const edges = execution(nodes);
   for (const [i, n] of nodes.entries()) {
+    if (n.subtasks?.length && n.kind !== "task") throw Error("Only tasks can have subtasks");
     const parent = n.parent === null ? null : nodes[n.parent]?.kind;
     if (
       n.kind === "checkpoint"

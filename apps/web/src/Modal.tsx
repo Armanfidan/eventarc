@@ -217,7 +217,9 @@ export function Modal({
           ) {
             if (
               field.closest("dialog") === panel.current &&
-              !field.closest(".graphUI, .editor .workflowSteps, .editor form > section")
+              !field.closest(
+                "section.subtasks, .graphUI, .editor .workflowSteps, .editor form > section",
+              )
             )
               touched.current.add(field);
           }

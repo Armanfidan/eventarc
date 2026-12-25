@@ -1,3 +1,4 @@
+import { SubtaskFields } from "./Subtasks";
 import {
   CalendarDays,
   ChevronDown,
@@ -236,6 +237,9 @@ export function WorkflowList({
             onChange={(e) => patch({ description: e.target.value })}
           />
         </label>
+        {n.kind === "task" && (
+          <SubtaskFields items={n.subtasks} change={(subtasks) => patch({ subtasks })} />
+        )}
         {n.kind !== "milestone" && (
           <label>
             Parent

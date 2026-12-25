@@ -4,6 +4,7 @@ export function ready(steps: NodeSpec[], i: number) {
   const n = steps[i];
   if (!n?.title.trim() || /^untitled(?: (?:task|milestone|checkpoint))?$/i.test(n.title.trim()))
     return false;
+  if (n.subtasks?.some((s) => !s.title.trim())) return false;
   if (n.mode === "approval" && !n.approver) return false;
   if (n.mode === "automatic" && !n.needs.length && !steps.some((c) => c.parent === i && c.required))
     return false;
