@@ -1,0 +1,46 @@
+name: eventarc-hosted
+x-server: &server
+  image: eventarc-server:${SERVER_TAG:?Set SERVER_TAG}
+  restart: unless-stopped
+  environment: &common
+    WEB_ORIGIN: https://eventarc.app
+    EVENTARC_DATABASE_URL: ${EVENTARC_DATABASE_URL:?Set TLS database URL}
+    OIDC_ISSUER: ${OIDC_ISSUER:?Set issuer}
+    OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?Set client}
+services:
+  web:
+    image: eventarc-web:${WEB_TAG:?Set WEB_TAG}
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    volumes: ["certificates:/data"]
+    environment:
+      SITE_ADDRESS: eventarc.app
+      API_UPSTREAM: api:3100
+    networks:
+      default:
+        ipv4_address: 172.29.141.2
+  api:
+    <<: *server
+    environment:
+      <<: *common
+      TRUSTED_PROXY: 172.29.141.2
+      API_HOSTNAME: '127.0.0.1'
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3100/ready').then(r=>process.exit(r.ok?0:1))"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+  worker:
+    <<: *server
+    command: ["node", "--import", "tsx", "apps/worker/src/main.ts"]
+    environment:
+      <<: *common
+      SMTP_URL: ${SMTP_URL:?Set SMTP credentials}
+      MAIL_FROM: ${MAIL_FROM:?Set sender address}
+volumes:
+  certificates:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.29.141.0/28
