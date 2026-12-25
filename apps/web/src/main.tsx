@@ -40,7 +40,7 @@ import "@fontsource-variable/inter";
 import "./style.css";
 import "./motion.css";
 import { Layers } from "lucide-react";
-import { scope } from "./api";
+
 import { Blueprints, Fields, PlanPreview, usePlans, values } from "./Blueprints";
 import { needsWelcome, request, type Session, Team, Welcome } from "./Team";
 
@@ -116,10 +116,9 @@ function Workspace({ active, data }: { active: Session["organisations"][number];
     true,
   );
 
-  scope(organisation);
   const query = useQuery({
     queryKey: ["events", organisation, data.user.id],
-    queryFn: fetchEvents,
+    queryFn: () => fetchEvents(organisation),
     refetchInterval: 60000,
     retry: false,
   });
@@ -569,7 +568,7 @@ function Details({ show, admin, me }: { show: Show; admin: boolean; me: string }
     mutationFn: async (t: Show["tasks"][number]) => {
       if (milestone)
         await request("workflow/complete", show.organisation, { event: show.id, item: t.id });
-      else await toggle(t);
+      else await toggle(show.organisation, t);
     },
     onSuccess: refresh,
     onError: refresh,
@@ -580,7 +579,10 @@ function Details({ show, admin, me }: { show: Show; admin: boolean; me: string }
     Boolean(t.blocked) ||
     (milestone ? t.done || t.assignee !== me : !admin && t.assignee !== me);
 
-  const publish = useMutation({ mutationFn: activate, onSuccess: refresh });
+  const publish = useMutation({
+    mutationFn: (id: string) => activate(show.organisation, id),
+    onSuccess: refresh,
+  });
   return (
     <>
       <div className="banner">

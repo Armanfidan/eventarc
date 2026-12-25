@@ -1,5 +1,7 @@
 # eventArc
 
+See [Shared API and independent clients](docs/API.md) for the v1 contract, standalone web build, runtime configuration and upgrade order.
+
 A local event planning workspace for AYA Nights and Lone Collective. See the [implementation plan](IMPLEMENTATION_PLAN.md) for delivery milestones. For a local pilot, use the [operations runbook](docs/OPERATIONS.md) and [guided rehearsal and feedback form](docs/PILOT.md).
 
 ## Start locally
@@ -114,4 +116,4 @@ Run `pnpm check` after setup. It runs Biome lint, TypeScript checks, the web bui
 
 For the full pilot matrix, install the other engines with `pnpm exec playwright install firefox webkit` and run `pnpm test:pilot`. With the development group running, use `pnpm pilot:status` to check API readiness, worker heartbeat, queue lag and failed mail.
 
-Run `pnpm format` for formatting. After API schema changes, run `pnpm contract` and review both the OpenAPI document and generated types in `packages/contracts`. The web client uses those types via openapi-fetch. The demo tables remain separate from the account and membership tables. The access schema uses a custom SQL migration. Team and event routes require the `X-Organisation` header. Mutations require the local web origin.
+Run `pnpm format` for formatting. After API schema changes, run `pnpm contract` and review both the OpenAPI document and generated types in `packages/contracts`. The web client uses those types via openapi-fetch. The demo tables remain separate from the account and membership tables. The access schema uses a custom SQL migration. Team and event routes require the `X-Organisation` header. Browser mutations require the configured web origin.

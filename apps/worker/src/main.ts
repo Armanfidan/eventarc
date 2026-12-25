@@ -1,18 +1,24 @@
+import { runtime } from "../../api/src/config";
 import { createTransport } from "nodemailer";
-import { connect } from "../../../packages/db/src";
+import { connectRuntime } from "../../../packages/db/src";
 import { digest, secret } from "../../api/src/auth";
 import { deliverNext, scheduleDue } from "../../api/src/delivery";
 import { mailContent } from "../../api/src/mail";
 import { transaction } from "../../api/src/team";
 
-const db = connect();
-const smtp = createTransport({
-  host: "127.0.0.1",
-  port: 51025,
-  ignoreTLS: true,
-  connectionTimeout: 3000,
-  socketTimeout: 5000,
-});
+const db = connectRuntime();
+if (runtime.hosted && (!process.env.SMTP_URL || !process.env.MAIL_FROM))
+  throw Error("Missing SMTP_URL or MAIL_FROM");
+const from = process.env.MAIL_FROM ?? "eventArc <team@eventarc.test>";
+const smtp = runtime.hosted
+  ? createTransport(process.env.SMTP_URL as string)
+  : createTransport({
+      host: "127.0.0.1",
+      port: 51025,
+      ignoreTLS: true,
+      connectionTimeout: 3000,
+      socketTimeout: 5000,
+    });
 async function deliver() {
   await transaction(db, async (c) => {
     const {
@@ -26,7 +32,7 @@ async function deliver() {
     const args = [job.org, job.invitation];
     try {
       await smtp.sendMail({
-        from: "eventArc <team@eventarc.test>",
+        from,
         to: job.email,
         subject: `Join ${job.name}`,
         ...mailContent(
@@ -73,9 +79,9 @@ for (;;) {
       if (
         !(await deliverNext(
           db,
-          (mail) => smtp.sendMail({ ...mail, from: "eventArc <team@eventarc.test>" }),
+          (mail) => smtp.sendMail({ ...mail, from }),
           new Date(),
-          "http://127.0.0.1:5173",
+          runtime.origin,
         ))
       )
         break;

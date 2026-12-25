@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import { setTimeout as wait } from "node:timers/promises";
 import type { FastifyInstance } from "fastify";
 import type { Database } from "../../../packages/db/src";
-import { admin, digest, fail, origin } from "./auth";
+import { admin, digest, fail, session } from "./auth";
 import { defaults, projectNotices, type Rules } from "./delivery";
 import { transaction } from "./team";
 
@@ -72,7 +72,7 @@ export function communications(app: FastifyInstance, db: Database) {
   }
   app.get(`${path}/changes`, (req) => marker(req.org, req.actor.id));
   app.get(`${path}/stream`, { schema: { produces: ["text/event-stream"] } }, async (req, res) => {
-    const hash = digest(req.cookies[`session${origin.slice(-4)}`] ?? "");
+    const hash = digest(req.cookies[session] ?? "");
     let closed = false;
     res.raw.on("close", () => {
       closed = true;

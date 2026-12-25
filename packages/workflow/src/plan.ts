@@ -319,17 +319,17 @@ export type Life = {
   delivery: boolean;
   closure: boolean;
   health: { overdue: number; blocked: number; unstaffed: string[]; ordered: string[] };
-  pings: { id: string; item: string; name: string; note: string }[];
+  pings: { id: string; item: string; name: string; note: string | null }[];
   history: {
     id: string;
-    item: string;
+    item: string | null;
     note: string | null;
     link: string | null;
     recipient: string | null;
     name: string;
     action: string;
     created: string;
-    title: string;
+    title: string | null;
   }[];
 };
 export function evaluate(nodes: Work[], now = Date.now()) {

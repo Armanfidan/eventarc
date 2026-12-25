@@ -1,26 +1,21 @@
 import { Subtasks } from "./Subtasks";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useLayoutEffect, useRef, useState } from "react";
-import type { Life, Subtask } from "../../../packages/workflow/src/plan";
+import type { Subtask } from "../../../packages/workflow/src/plan";
 import type { Show } from "./api";
 import { EventPage } from "./EventPage";
 import { request } from "./Team";
 
 export function personalWork(shows: Show[]) {
-  const events = shows
-    .filter((e) => e.lifecycle)
-    .map((e) => ({ event: e, life: e.lifecycle as unknown as Life }));
+  const events = shows.flatMap((event) =>
+    event.lifecycle ? [{ event, life: event.lifecycle }] : [],
+  );
   return {
     events,
     pings: events.flatMap(({ event, life }) => life.pings.map((p) => ({ ...p, event }))),
     tasks: events
-      .filter(({ life }) => ["active", "delivered"].includes(life.state))
       .flatMap(({ event, life }) =>
-        life.nodes
-          .filter(
-            (n) => !n.done && n.mode !== "automatic" && (n.mine || (n.pending && n.canApprove)),
-          )
-          .map((task) => ({ event, life, task })),
+        life.nodes.filter((n) => n.inMyWork).map((task) => ({ event, life, task })),
       )
       .sort((a, b) => Date.parse(a.task.due) - Date.parse(b.task.due)),
   };

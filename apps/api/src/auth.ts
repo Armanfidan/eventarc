@@ -1,30 +1,45 @@
 import { createHash, randomBytes } from "node:crypto";
 import cookie from "@fastify/cookie";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import * as oidc from "openid-client";
 import type { Database } from "../../../packages/db/src";
-export const origin = `http://127.0.0.1:${process.env.API_PORT === "3101" ? "5174" : "5173"}`;
+import { runtime } from "./config";
+export const { origin, session } = runtime;
+export function organisationRoute(route: string) {
+  return (
+    route === "/api/v1/me/work" || /^\/api\/v1\/(workflow|events|tasks|team)(\/|$)/.test(route)
+  );
+}
 const callback = `${origin}/api/v1/auth/callback`;
-const issuer = new URL("http://127.0.0.1:58080/realms/eventarc");
 const config = () =>
-  oidc.discovery(issuer, "eventarc-local", { token_endpoint_auth_method: "none" }, oidc.None(), {
-    execute: [oidc.allowInsecureRequests],
-  });
+  oidc.discovery(
+    runtime.issuer,
+    runtime.client,
+    { token_endpoint_auth_method: "none" },
+    oidc.None(),
+    runtime.issuer.protocol === "http:" ? { execute: [oidc.allowInsecureRequests] } : {},
+  );
 export const digest = (value: string) => createHash("sha256").update(value).digest("hex");
 export const secret = () => randomBytes(32).toString("base64url");
 export function fail(statusCode: number, message: string): never {
   throw Object.assign(new Error(message), { statusCode, publicMessage: message });
 }
 export type Actor = { id: string; email: string; name: string };
+export type ActorContext = {
+  actor: Actor;
+  org: string;
+  permission: string;
+};
 declare module "fastify" {
-  interface FastifyRequest {
-    actor: Actor;
-    org: string;
-    permission: string;
-  }
+  interface FastifyRequest extends ActorContext {}
 }
-const options = { httpOnly: true, sameSite: "lax", path: "/api/v1" } as const;
-const session = `session${origin.slice(-4)}`;
+const options = {
+  secure: runtime.secure,
+  httpOnly: true,
+  sameSite: "lax",
+  path: "/api/v1",
+} as const;
+
 export async function auth(app: FastifyInstance, db: Database) {
   await app.register(cookie);
   const pool = db.$client;
@@ -40,11 +55,7 @@ export async function auth(app: FastifyInstance, db: Database) {
     );
     if (!actor) fail(401, "Sign in again");
     req.actor = actor;
-    if (
-      route.startsWith("/api/v1/workflow") ||
-      route.startsWith("/api/v1/demo/") ||
-      route.startsWith("/api/v1/team")
-    ) {
+    if (organisationRoute(route)) {
       const org = req.headers["x-organisation"];
       if (typeof org !== "string") fail(403, "Select an organisation");
       const {
@@ -120,6 +131,6 @@ export async function auth(app: FastifyInstance, db: Database) {
     ).rows,
   }));
 }
-export function admin(req: FastifyRequest) {
+export function admin(req: ActorContext) {
   if (req.permission === "member") fail(403, "Administrator required");
 }

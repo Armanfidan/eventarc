@@ -1,10 +1,10 @@
 import { freshSubtasks, subtaskList } from "./subtasks";
 import { randomUUID } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import type { Database } from "../../../packages/db/src";
-import { type Brief, listEvents } from "../../../packages/db/src/demo";
+import { type Brief, listEvents } from "../../../packages/db/src/events";
 import { progress } from "../../../packages/workflow/src/calendar";
 import {
   checkFields,
@@ -25,7 +25,7 @@ import {
   type Work,
   type Subtask,
 } from "../../../packages/workflow/src/plan";
-import { admin, fail } from "./auth";
+import { type ActorContext, admin, fail } from "./auth";
 import { imageInput, saveCover } from "./profile";
 import { readAssignmentLabels, transaction } from "./team";
 import { checkAssignees, fieldKeys, record } from "./workflow";
@@ -198,7 +198,7 @@ export async function attach(
   }
   if (legacy) await syncContainers(c, org, event);
 }
-export function instantiate(db: Database, req: FastifyRequest, b: Input) {
+export function instantiate(db: Database, req: ActorContext, b: Input) {
   return transaction(db, async (c) => {
     const {
       rows: [e],
@@ -273,12 +273,25 @@ export async function read(c: PoolClient, org: string, actor: string, id?: strin
   for (const life of result.values()) Object.assign(life, evaluate(life.nodes));
   return result;
 }
-export async function workspace(db: Database, req: FastifyRequest) {
-  const events = await listEvents(db, req.org);
-  const map = await transaction(db, (c) => read(c, req.org, req.actor.id));
+export async function workspace(db: Database, req: ActorContext, id?: string) {
+  const events = await listEvents(db, req.org, id);
+  const map = await transaction(db, (c) => read(c, req.org, req.actor.id, id));
   return events.map((e) => {
     const lifecycle = map.get(e.id);
     if (!lifecycle) return e;
+    const active = ["active", "delivered"].includes(lifecycle.state);
+    const required = lifecycle.nodes.filter((n) => n.required && n.kind === "task");
+    const summary = { required: required.length, completed: required.filter((n) => n.done).length };
+    const nodes = lifecycle.nodes.map((n) => {
+      const open = active && !n.done && n.mode !== "automatic";
+      return {
+        ...n,
+        inMyWork: open && (n.mine || (n.pending && n.canApprove)),
+        canComplete: open && !n.blocked && (n.pending ? n.canApprove : n.mine),
+        canStart: open && n.mine && !n.pending && !n.claimant,
+        canRelease: open && n.mine && !n.pending && n.claimedByMe,
+      };
+    });
     const tasks = lifecycle.nodes
       .filter((n) => n.kind === "task" || n.mode !== "automatic")
       .map((n, i) => ({
@@ -289,10 +302,10 @@ export async function workspace(db: Database, req: FastifyRequest) {
       }));
     return {
       ...e,
-      lifecycle,
+      lifecycle: { ...lifecycle, summary, nodes },
       days: Temporal.Now.plainDateISO(lifecycle.zone).until(Temporal.PlainDate.from(e.day)).days,
       tasks,
-      progress: progress(lifecycle.nodes.filter((n) => n.required && n.kind === "task")),
+      progress: progress(required),
     };
   });
 }
@@ -326,10 +339,10 @@ type Command = {
   coverImage?: string;
   custom?: Record<string, unknown>;
 };
-export function activateEvent(db: Database, req: FastifyRequest, event: string) {
+export function activateEvent(db: Database, req: ActorContext, event: string) {
   return command(db, req, { event, action: "activate" });
 }
-export function command(db: Database, req: FastifyRequest, cmd: Command) {
+export function command(db: Database, req: ActorContext, cmd: Command) {
   return transaction(db, async (c) => {
     const { event, action, item } = cmd;
     const org = req.org,

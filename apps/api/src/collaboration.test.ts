@@ -115,6 +115,16 @@ test("role handover preserves attribution, invalidates claims and limits edits t
       item = life.nodes[2].id;
     expect(life.nodes[2].blockerIds).toEqual([life.nodes[1].id]);
     expect(life.health.blocked).toBe(1);
+    const queue = async (cookie: string) => {
+      const response = await app.inject({ url: "/api/v1/me/work", headers: headers(cookie) });
+      expect(response.statusCode).toBe(200);
+      return response.json().tasks.find((row: { task: { id: string } }) => row.task.id === item);
+    };
+    expect(await queue(other)).toMatchObject({
+      event: { id: event, revision: life.revision },
+      task: { canStart: true, canComplete: false },
+    });
+    expect(await queue(token)).toBeUndefined();
     const path = `workflow/events/${event}`;
     const getGraph = async (suffix: string) =>
       (
@@ -133,15 +143,18 @@ test("role handover preserves attribution, invalidates claims and limits edits t
     await post(`${path}/dependencies`, { ...edge, source: randomUUID() }, 400);
     await act("claim", { item });
     await act("claim", { item }, 409);
+    expect((await queue(other)).task).toMatchObject({ canStart: false, canRelease: true });
     await act("comment", { item, link: "javascript:invalid" }, 400);
     await act("ping", { item, recipient: randomUUID() }, 400);
     await act("assign", { item, direct: member }, 403);
     await act("complete", { item: life.nodes[1].id });
+    expect((await queue(other)).task.canComplete).toBe(true);
     expect((await read(other)).nodes[2].group).toBe("Due soon");
     await post("team/members", { actor: member, permission: "member", roles: [] });
     expect((await read()).health.unstaffed).toContain("Crew");
     await post("team/members", { actor: owner, permission: "owner", roles: [role] });
     expect((await read(other)).nodes[2].mine).toBe(false);
+    expect(await queue(other)).toBeUndefined();
     await act("complete", { item }, 403);
     const changed = await read();
     expect(changed.nodes[2]).toMatchObject({ mine: true, claimant: null });

@@ -1,6 +1,7 @@
-import { connect } from "../../../packages/db/src";
+import { runtime } from "../../api/src/config";
+import { connectRuntime } from "../../../packages/db/src";
 
-const db = connect();
+const db = connectRuntime();
 try {
   const {
     rows: [status],
@@ -17,7 +18,9 @@ try {
  (select count(*)::int from notifications where email_state='failed') as failed_notifications,
  (select count(*)::int from invitation_outbox o join invitations i on (i.org,i.id)=(o.org,o.invitation)
  where o.sent is null and attempts>=6 and i.accepted is null and i.expires>now()) as failed_invites`);
-  const ready = await fetch("http://127.0.0.1:3100/ready", { signal: AbortSignal.timeout(3000) })
+  const ready = await fetch(process.env.API_READY_URL ?? `http://127.0.0.1:${runtime.port}/ready`, {
+    signal: AbortSignal.timeout(3000),
+  })
     .then((r) => r.ok)
     .catch(() => false);
   console.log({ ready, ...status });

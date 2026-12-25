@@ -161,6 +161,16 @@ Implemented and verified locally. See the [two-person walkthrough](README.md#run
 
 **Pilot materials** — Use the [operations runbook](docs/OPERATIONS.md) for health checks and recovery and the [pilot guide](docs/PILOT.md) for onboarding and feedback.
 
+### M8 — Backend independence
+
+- [x] Publish canonical v1 event routes and retain compatibility with existing web builds.
+- [x] Provide single-event and My Work reads, server-calculated capability flags and completion counts.
+- [x] Separate the actor context from HTTP session handling and the runtime database connection from local seed/reset tools.
+- [x] Document response models, organisation headers, errors, browser authentication and independent web builds in the [API guide](docs/API.md).
+- [x] Generate a versioned contract and verify tenant isolation, backward compatibility and task projections.
+
+The generated OpenAPI document supersedes the illustrative paths in section 5. M9 covers production readiness, M10 infrastructure and deployment, M11 data migration and launch. Native authentication, APNs and the Swift client remain deferred to M12–M13.
+
 ## 4. Proposed product defaults to validate
 
 | Decision | Initial behaviour | Validate by |

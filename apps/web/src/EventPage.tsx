@@ -19,14 +19,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  eventFields,
-  completionFields,
-  type Life,
-  local,
-  move,
-  type Work,
-} from "../../../packages/workflow/src/plan";
+import { eventFields, completionFields, local, move } from "../../../packages/workflow/src/plan";
 import type { Show } from "./api";
 import { EditDetails, Entries, TeamControls } from "./Collaboration";
 import { Cover } from "./Cover";
@@ -37,6 +30,8 @@ import { useTabSlide } from "./motion";
 import { request } from "./Team";
 import "./event.css";
 
+type Life = NonNullable<Show["lifecycle"]>;
+type Work = Life["nodes"][number];
 const tabs = ["Overview", "Timeline", "Lifecycle", "Tasks", "Details", "Activity"];
 const late = (n: Work) => n.overdue;
 function status(n: Work) {
@@ -318,7 +313,8 @@ export function EventPage({
   admin: boolean;
   close: () => void;
 }) {
-  const life = show.lifecycle as unknown as Life;
+  const life = show.lifecycle;
+  if (!life) throw Error("Missing event workflow");
   const [params, setParams] = useSearchParams();
   const view = params.get("view") ?? "Overview";
   const panel = useTabSlide(tabs.indexOf(view));
@@ -344,7 +340,7 @@ export function EventPage({
   const action = useMutation({
     mutationFn: ({ name, data }: { name: string; data: Record<string, unknown> }) =>
       name === "activate"
-        ? request(`demo/events/${show.id}/activate`, show.organisation, {})
+        ? request(`events/${show.id}/publish`, show.organisation, {})
         : request("workflow/action", show.organisation, {
             event: show.id,
             revision: selected ? snapshot : life.revision,
@@ -369,7 +365,7 @@ export function EventPage({
   const finished = ["closed", "cancelled"].includes(state);
   const active = !finished && !show.draft;
   const tasks = nodes.filter((n) => n.kind === "task");
-  const required = tasks.filter((n) => n.required);
+
   const goals = nodes.filter((n) => n.kind === "milestone");
   const focus = nodes.find((n) => n.id === selected);
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -379,12 +375,7 @@ export function EventPage({
   const warnings = [overdue && `${overdue} overdue`, unstaffed && `${unstaffed} unstaffed`]
     .filter(Boolean)
     .join(" · ");
-  const eligible = (n: Work) =>
-    active &&
-    !n.blocked &&
-    !n.done &&
-    n.mode !== "automatic" &&
-    (n.pending ? n.canApprove : n.mine);
+  const eligible = (n: Work) => n.canComplete;
   const can = (n: Work) => !busy && eligible(n);
   const outputs = completionFields(life.fields, focus?.completionFields);
   const complete = (n: Work) => {
@@ -547,8 +538,7 @@ export function EventPage({
                     </b>
                     <progress value={show.progress ?? 0} max="100" />
                     <small>
-                      {required.filter((n) => n.done).length} of {required.length} required tasks
-                      complete
+                      {life.summary.completed} of {life.summary.required} required tasks complete
                     </small>
                   </div>
                   <div>
@@ -865,21 +855,16 @@ export function EventPage({
                 <p className="red">No approver assigned to {focus.missingApprover}</p>
               )}
               {focus.claimant && <p>Started by {focus.claimant}</p>}
-              {active &&
-                focus.mine &&
-                !focus.done &&
-                !focus.pending &&
-                focus.mode !== "automatic" &&
-                (!focus.claimant || focus.claimedByMe) && (
-                  <button
-                    className="outline"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => run(focus.claimedByMe ? "release" : "claim", { item: focus.id })}
-                  >
-                    {focus.claimedByMe ? "Release task" : "Start task"}
-                  </button>
-                )}
+              {(focus.canStart || focus.canRelease) && (
+                <button
+                  className="outline"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => run(focus.canRelease ? "release" : "claim", { item: focus.id })}
+                >
+                  {focus.canRelease ? "Release task" : "Start task"}
+                </button>
+              )}
               {focus.completedBy && (
                 <p>
                   Completed by {focus.completedBy} · {fmt(focus.completedAt ?? "", zone, true)}

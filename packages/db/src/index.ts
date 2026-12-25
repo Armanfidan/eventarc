@@ -29,3 +29,17 @@ export function migrateLocal(db: Database) {
     migrationsSchema: "eventarc_demo_history",
   });
 }
+
+// API and worker only. Local seed, reset, migration and test commands never use this URL.
+export function connectRuntime(): Database {
+  const connectionString = process.env.EVENTARC_DATABASE_URL;
+  if (process.env.EVENTARC_TEST_DATABASE) return connect();
+  if (!connectionString) {
+    if (process.env.NODE_ENV === "production") throw Error("Missing EVENTARC_DATABASE_URL");
+    return connect();
+  }
+  const url = new URL(connectionString);
+  if (!["postgres:", "postgresql:"].includes(url.protocol) || url.pathname === "/eventarc_dev")
+    throw Error("Expected a dedicated runtime PostgreSQL database");
+  return drizzle(new Pool({ connectionString, connectionTimeoutMillis: 5000 }), { schema });
+}

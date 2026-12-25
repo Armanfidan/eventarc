@@ -1,6 +1,6 @@
 import { freshSubtasks, subtaskList } from "./subtasks";
 import { randomUUID } from "node:crypto";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance } from "fastify";
 import type { PoolClient } from "pg";
 import type { Database } from "../../../packages/db/src";
 import {
@@ -13,7 +13,7 @@ import {
   type Step,
   validate,
 } from "../../../packages/workflow/src/plan";
-import { admin, fail } from "./auth";
+import { type ActorContext, admin, fail } from "./auth";
 import { registerLifecycle } from "./lifecycle";
 import { imageInput, saveCover } from "./profile";
 import { transaction } from "./team";
@@ -32,7 +32,7 @@ function object(properties: Record<string, unknown>) {
 }
 const idx = { type: "integer", minimum: 0, maximum: 199 };
 export const fieldKeys = { type: "array", items: label, maxItems: 80, uniqueItems: true };
-const step = {
+export const step = {
   ...object({
     title: label,
     completionFields: fieldKeys,
@@ -58,7 +58,7 @@ const step = {
   }),
   required: ["title", "role", "offset"],
 };
-const fields = {
+export const fields = {
   type: "array",
   maxItems: 80,
   items: {
@@ -78,7 +78,7 @@ type Edit = { fields?: Field[]; lock?: number; name: string; steps: Step[]; base
 
 export async function record(
   c: PoolClient,
-  req: FastifyRequest,
+  req: ActorContext,
   event: string,
   action: string,
   item?: string,

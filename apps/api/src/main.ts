@@ -1,6 +1,7 @@
-import { connect } from "../../../packages/db/src";
+import { runtime } from "./config";
+import { connectRuntime } from "../../../packages/db/src";
 import { buildApp } from "./app";
-const db = connect();
+const db = connectRuntime();
 const app = await buildApp(db, true);
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.once(signal, async () => {
@@ -8,4 +9,4 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
     await db.$client.end();
   });
 }
-await app.listen({ port: Number(process.env.API_PORT ?? 3100), host: "127.0.0.1" });
+await app.listen({ port: runtime.port, host: runtime.host });

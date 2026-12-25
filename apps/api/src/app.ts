@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { runtime } from "./config";
 import swagger from "@fastify/swagger";
 import { eq } from "drizzle-orm";
 import Fastify from "fastify";
 import type { Database } from "../../../packages/db/src";
-import { type Brief, setDone } from "../../../packages/db/src/demo";
+import { type Brief, setDone } from "../../../packages/db/src/events";
 import { events, tasks } from "../../../packages/db/src/schema";
 import { admin, auth, fail, origin } from "./auth";
 import { communications } from "./communications";
@@ -77,6 +78,11 @@ const params = object({ id: uuid });
 
 export async function buildApp(db: Database, logger = false) {
   const app = Fastify({
+    // Older web builds used the demo prefix and the activate verb.
+    rewriteUrl: (request) =>
+      (request.url ?? "/")
+        .replace(/^\/api\/v1\/demo\/(events|tasks)(?=\/|\?|$)/, "/api/v1/$1")
+        .replace(/^(\/api\/v1\/events\/[^/?]+)\/activate(?=\?|$)/, "$1/publish"),
     logger: logger
       ? {
           serializers: {
@@ -89,15 +95,12 @@ export async function buildApp(db: Database, logger = false) {
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false } },
   });
   await app.register(swagger, {
-    openapi: { info: { title: "eventArc local API", version: "0.1.0" } },
+    openapi: { info: { title: "eventArc API", version: "1.0.0" } },
   });
   app.addHook("onRequest", async (req, reply) => {
     reply.header("x-request-id", req.id).header("cache-control", "no-store");
-    if (
-      !["127.0.0.1", "localhost"].includes(req.hostname) ||
-      (req.headers.origin && req.headers.origin !== origin)
-    ) {
-      return reply.code(403).send({ requestId: req.id, message: "Local access only" });
+    if (!runtime.hosts.has(req.hostname) || (req.headers.origin && req.headers.origin !== origin)) {
+      return reply.code(403).send({ requestId: req.id, message: "Invalid host or origin" });
     }
   });
   app.addHook("onResponse", async (req, reply) => {
@@ -141,11 +144,37 @@ export async function buildApp(db: Database, logger = false) {
       return reply.code(503).send({ ok: false });
     }
   });
-  const path = "/api/v1/demo/events";
+  app.get("/api/v1/me/work", async (req) => {
+    const shows = await workspace(db, req);
+    const entries = shows.flatMap((show) => {
+      if (!("lifecycle" in show)) return [];
+      const { nodes, revision, zone, pings } = show.lifecycle;
+      const event = { id: show.id, name: show.name, revision, zone };
+      return [{ event, pings, tasks: nodes.filter((n) => n.inMyWork) }];
+    });
+    return {
+      tasks: entries
+        .flatMap(({ event, tasks }) => tasks.map((task) => ({ event, task })))
+        .sort((a, b) => Date.parse(a.task.due) - Date.parse(b.task.due)),
+      pings: entries.flatMap(({ event, pings }) =>
+        pings.map(({ id, item, name, note }) => ({ event, id, item, name, note })),
+      ),
+    };
+  });
+  const path = "/api/v1/events";
   app.get(
     path,
     { schema: { response: { 200: { type: "array", items: event }, ...errors } } },
     (req) => workspace(db, req),
+  );
+  app.get<{ Params: { id: string } }>(
+    `${path}/:id`,
+    { schema: { params, response: { 200: event, ...errors } } },
+    async (req) => {
+      const [show] = await workspace(db, req, req.params.id);
+      if (!show) fail(404, "Event unavailable");
+      return show;
+    },
   );
   app.post<{ Body: Brief & { version: string } }>(
     path,
@@ -175,7 +204,7 @@ export async function buildApp(db: Database, logger = false) {
     },
   );
   app.patch<{ Params: { id: string }; Body: { done: boolean } }>(
-    "/api/v1/demo/tasks/:id",
+    "/api/v1/tasks/:id",
     { schema: { params, body: object({ done: bool }), response: { 200: status, ...errors } } },
     async (req, reply) => {
       if (
@@ -192,7 +221,7 @@ export async function buildApp(db: Database, logger = false) {
     },
   );
   app.post<{ Params: { id: string } }>(
-    `${path}/:id/activate`,
+    `${path}/:id/publish`,
     { schema: { params, body: object({}), response: { 200: status, ...errors } } },
     async (req, _reply) => {
       admin(req);

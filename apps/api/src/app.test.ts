@@ -2,6 +2,8 @@ import { test, expect, afterAll } from "vitest";
 import { connect, ensureLocal, migrateLocal } from "../../../packages/db/src";
 import { eq } from "drizzle-orm";
 import { events } from "../../../packages/db/src/schema";
+import contract from "../../../packages/contracts/openapi.json";
+import { configuration } from "./config";
 import { buildApp } from "./app";
 const db = connect();
 const app = await buildApp(db);
@@ -71,6 +73,33 @@ test("authenticated requests enforce expiry, tenant scope and draft state", asyn
     expect(created.statusCode).toBe(201);
     id = created.json().id;
     if (!id) throw Error("missing event");
+    const detail = `/api/v1/events/${id}`;
+    expect(
+      (await app.inject({ url: detail, headers: { ...headers, "x-organisation": "lone" } }))
+        .statusCode,
+    ).toBe(404);
+    expect(
+      (await app.inject({ url: detail, headers: { cookie: headers.cookie } })).statusCode,
+    ).toBe(403);
+    const result = await app.inject({ url: detail, headers });
+    expect(result.statusCode).toBe(200);
+    const show = result.json();
+    const legacy = (await app.inject({ url, headers }))
+      .json()
+      .find((e: { id: string }) => e.id === id);
+    expect(show).toEqual(legacy);
+    const { Event, Lifecycle, WorkItem } = contract.components.schemas;
+    expect(Object.keys(show)).toEqual(expect.arrayContaining(Event.required));
+    expect(Object.keys(show.lifecycle)).toEqual(expect.arrayContaining(Lifecycle.required));
+    for (const node of show.lifecycle.nodes) {
+      expect(Object.keys(node)).toEqual(expect.arrayContaining(WorkItem.required));
+      expect(node).toMatchObject({
+        inMyWork: false,
+        canStart: false,
+        canComplete: false,
+        canRelease: false,
+      });
+    }
     const task = (await pool.query("select id from work_items where event=$1 and position=1", [id]))
       .rows[0];
     const patch = await app.inject({
@@ -90,6 +119,13 @@ test("authenticated requests enforce expiry, tenant scope and draft state", asyn
         })
       ).statusCode,
     ).toBe(404);
+    expect(
+      (await app.inject({ method: "POST", url: `${detail}/publish`, headers, payload: {} }))
+        .statusCode,
+    ).toBe(200);
+    const active = (await app.inject({ url: detail, headers })).json();
+    expect(active.draft).toBe(false);
+    expect(active.lifecycle.summary.required).toBeGreaterThan(0);
     await pool.query(
       "insert into invitations(org,email,hash,expires) values('aya','alex@example.test',$1,now()-interval '1 hour')",
       [digest(invitation)],
@@ -109,4 +145,21 @@ test("authenticated requests enforce expiry, tenant scope and draft state", asyn
     await pool.query("delete from sessions where hash=$1", [hash]);
     await pool.query("delete from invitations where hash=$1", [digest(invitation)]);
   }
+});
+
+test("hosted settings require explicit origins and separate browser sessions", () => {
+  const env = {
+    NODE_ENV: "production",
+    WEB_ORIGIN: "https://app.example.org",
+    OIDC_ISSUER: "https://id.example.org/realms/arc",
+    OIDC_CLIENT_ID: "arc",
+    API_HOSTNAME: "api.example.org",
+  };
+  const config = configuration(env);
+  expect(config.secure).toBe(true);
+  expect(config.hosts.has("localhost")).toBe(false);
+  expect(config.hosts.has(env.API_HOSTNAME)).toBe(true);
+  expect(() => configuration({ ...env, WEB_ORIGIN: "http://app.example.org" })).toThrow();
+  expect(() => configuration({ ...env, OIDC_CLIENT_ID: "" })).toThrow();
+  expect(() => configuration({ ...env, API_PORT: "0" })).toThrow();
 });

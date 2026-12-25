@@ -16,6 +16,7 @@
     "dev": "concurrently -k -n api,web,worker \"pnpm api\" \"pnpm web\" \"pnpm worker\"",
     "api": "tsx watch apps/api/src/main.ts",
     "web": "vite apps/web",
+    "build:web": "tsc -p apps/web/tsconfig.json && vite build apps/web",
     "build": "tsc --noEmit && vite build apps/web",
     "lint": "biome lint .",
     "format": "biome format --write .",

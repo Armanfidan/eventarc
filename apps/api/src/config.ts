@@ -1,0 +1,43 @@
+import "dotenv/config";
+
+export function configuration(env: NodeJS.ProcessEnv) {
+  const port = Number(env.API_PORT ?? 3100);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) throw Error("Invalid API_PORT");
+  const hosted =
+    env.NODE_ENV === "production" || (!!env.EVENTARC_DATABASE_URL && !env.EVENTARC_TEST_DATABASE);
+  function setting(name: string, fallback: string) {
+    const value = env[name]?.trim();
+    if (!value && hosted) throw Error(`Missing ${name}`);
+    return value || fallback;
+  }
+  function address(name: string, fallback: string) {
+    const url = new URL(setting(name, fallback));
+    const local = !hosted && ["localhost", "127.0.0.1"].includes(url.hostname);
+    if (
+      (url.protocol !== "https:" && !(local && url.protocol === "http:")) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash
+    )
+      throw Error(`Invalid ${name}`);
+    return url;
+  }
+  const web = address("WEB_ORIGIN", `http://127.0.0.1:${port === 3101 ? 5174 : 5173}`);
+  if (web.pathname !== "/") throw Error("WEB_ORIGIN must be an origin");
+  const issuer = address("OIDC_ISSUER", "http://127.0.0.1:58080/realms/eventarc");
+  const hosts = new Set([web.hostname, ...(hosted ? [] : ["localhost", "127.0.0.1"])]);
+  if (env.API_HOSTNAME) hosts.add(env.API_HOSTNAME);
+  return {
+    port,
+    host: env.API_BIND ?? "127.0.0.1",
+    hosts,
+    origin: web.origin,
+    issuer,
+    client: setting("OIDC_CLIENT_ID", "eventarc-local"),
+    secure: web.protocol === "https:",
+    session: web.protocol === "https:" ? "eventarc_session" : `session${web.port}`,
+    hosted,
+  };
+}
+export const runtime = configuration(process.env);
