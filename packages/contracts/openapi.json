@@ -175,6 +175,10 @@
                     "maxLength": 80,
                     "pattern": "\\S"
                   },
+                  "description": {
+                    "type": "string",
+                    "maxLength": 4000
+                  },
                   "id": {
                     "type": "string",
                     "format": "uuid",

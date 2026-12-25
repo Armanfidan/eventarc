@@ -36,13 +36,13 @@ export async function transaction<T>(db: Database, fn: (c: PoolClient) => Promis
 const label = { type: "string", minLength: 1, maxLength: 80, pattern: "\\S" };
 const uuid = { type: "string", format: "uuid" };
 const roles = { type: "array", items: uuid, uniqueItems: true, maxItems: 100 };
-function body(properties: Record<string, unknown>) {
+function body(properties: Record<string, unknown>, required = Object.keys(properties)) {
   return {
     schema: {
       body: {
         type: "object",
         properties,
-        required: Object.keys(properties),
+        required,
         additionalProperties: false,
       },
     },
@@ -91,7 +91,10 @@ export function team(app: FastifyInstance, db: Database) {
       )
     ).rows;
     const roles = (
-      await pool.query("select id,name,parent from roles where org=$1 order by name", args)
+      await pool.query(
+        "select id,name,parent,description from roles where org=$1 order by name",
+        args,
+      )
     ).rows;
     const pending =
       req.permission === "member"
@@ -104,17 +107,28 @@ export function team(app: FastifyInstance, db: Database) {
           ).rows;
     return { members, roles, pending };
   });
-  app.post<{ Body: { name: string; id: string | null; parent: string | null } }>(
+  app.post<{
+    Body: { name: string; description?: string; id: string | null; parent: string | null };
+  }>(
     "/api/v1/team/roles",
-    body({ name: label, id: { ...uuid, nullable: true }, parent: { ...uuid, nullable: true } }),
+    body(
+      {
+        name: label,
+        description: { type: "string", maxLength: 4000 },
+        id: { ...uuid, nullable: true },
+        parent: { ...uuid, nullable: true },
+      },
+      ["name", "id", "parent"],
+    ),
     (req) =>
       write(req, async (c) => {
-        const { id, name, parent } = req.body;
+        const { id, name, parent, description } = req.body;
         if (!id) {
-          await c.query("insert into roles(org,name,parent) values($1,$2,$3)", [
+          await c.query("insert into roles(org,name,parent,description) values($1,$2,$3,$4)", [
             req.org,
             name.trim(),
             parent,
+            description?.trim() ?? "",
           ]);
           return;
         }
@@ -125,12 +139,10 @@ export function team(app: FastifyInstance, db: Database) {
         if (ancestors.rowCount) fail(409, "A role cannot report to itself or its descendants");
         if (
           !(
-            await c.query("update roles set name=$3,parent=$4 where org=$1 and id=$2", [
-              req.org,
-              id,
-              name.trim(),
-              parent,
-            ])
+            await c.query(
+              "update roles set name=$3,parent=$4,description=coalesce($5,description) where org=$1 and id=$2",
+              [req.org, id, name.trim(), parent, description?.trim()],
+            )
           ).rowCount
         )
           fail(404, "Unknown role");

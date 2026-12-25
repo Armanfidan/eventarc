@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { GitBranch, Mail, Plus, Users } from "lucide-react";
+import { ChevronDown, GitBranch, Mail, Plus, Users } from "lucide-react";
 import { type FormEvent, useRef, useState } from "react";
 import { dismiss, Modal, type ModalHandle } from "./Modal";
 import "./team.css";
@@ -17,7 +17,7 @@ export type Session = {
   };
   organisations: Org[];
 };
-type Role = { id: string; name: string; parent: string | null };
+type Role = { id: string; name: string; description: string; parent: string | null };
 type Member = { id: string; name: string; email: string; permission: string; roles: string[] };
 type TeamData = {
   members: Member[];
@@ -125,6 +125,7 @@ type Editor =
   { type: "role"; role?: Role } | { type: "member"; member: Member } | { type: "invite" };
 export function Team({ org }: { org: Org }) {
   const [editor, edit] = useState<Editor | null>(null);
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const key = ["team", org.id, org.permission];
   const query = useQuery<TeamData>({
     queryKey: key,
@@ -152,13 +153,28 @@ export function Team({ org }: { org: Org }) {
       <ul>
         {children.map((r) => {
           const people = members.filter((m) => m.roles.includes(r.id));
+          const open = !collapsed.has(r.id);
           return (
             <li key={r.id}>
-              <details open>
-                <summary>
+              <div className="roleHeading">
+                <button
+                  type="button"
+                  className="roleToggle"
+                  aria-expanded={open}
+                  aria-controls={`role-${r.id}`}
+                  onClick={() =>
+                    setCollapsed((previous) => {
+                      const next = new Set(previous);
+                      if (next.has(r.id)) next.delete(r.id);
+                      else next.add(r.id);
+                      return next;
+                    })
+                  }
+                >
+                  <ChevronDown size={16} className="roleChevron" />
                   <GitBranch size={17} />
                   <strong>{r.name}</strong>
-                </summary>
+                </button>
                 {manage && (
                   <button
                     type="button"
@@ -168,13 +184,18 @@ export function Team({ org }: { org: Org }) {
                     Edit
                   </button>
                 )}
-                {people.length ? (
-                  <small>{people.map((m) => m.name).join(", ")}</small>
-                ) : (
-                  <small className="vacant">Unstaffed</small>
-                )}
-                {tree(r.id)}
-              </details>
+              </div>
+              <div className="roleDetails" id={`role-${r.id}`} inert={!open}>
+                <div>
+                  {r.description && <p className="roleDescription">{r.description}</p>}
+                  {people.length ? (
+                    <small>{people.map((m) => m.name).join(", ")}</small>
+                  ) : (
+                    <small className="vacant">Unstaffed</small>
+                  )}
+                  {tree(r.id)}
+                </div>
+              </div>
             </li>
           );
         })}
@@ -190,6 +211,7 @@ export function Team({ org }: { org: Org }) {
         path: "roles",
         data: {
           name: form.get("name"),
+          description: form.get("description"),
           id: editor.role?.id ?? null,
           parent: form.get("parent") || null,
         },
@@ -293,6 +315,16 @@ export function Team({ org }: { org: Org }) {
                 <label>
                   Role name
                   <input name="name" required maxLength={80} defaultValue={editor.role?.name} />
+                </label>
+                <label>
+                  Description
+                  <textarea
+                    name="description"
+                    rows={4}
+                    maxLength={4000}
+                    defaultValue={editor.role?.description ?? ""}
+                    placeholder="What is this role responsible for?"
+                  />
                 </label>
                 <label>
                   Reports to

@@ -50,17 +50,36 @@ test("organisation access and shared workflow across two sessions", async ({
     for (const name of ["Production", "Lighting"]) {
       await page.getByText("Add role", { exact: true }).click();
       await page.getByLabel("Role name").fill(name);
+      if (name === "Production") await page.getByLabel("Description").fill("Organise the crew.");
       if (name === "Lighting")
         await page.getByLabel("Reports to").selectOption({ label: "Production" });
       await page.getByText("Save", { exact: true }).click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(page.getByText(name, { exact: true })).toBeVisible();
     }
-    const branch = page.locator("summary").filter({ hasText: "Production" });
-    await branch.press("Enter");
-    await expect(page.getByLabel("Edit Lighting")).toBeHidden();
-    await branch.press("Enter");
-    await expect(page.getByLabel("Edit Lighting")).toBeVisible();
+    const branch = page.getByRole("button", { name: "Production", exact: true });
+    await expect(page.getByText("Organise the crew.")).toBeVisible();
+    await page.getByLabel("Edit Production").click();
+    const description = page.getByLabel("Description");
+    await expect(description).toHaveValue("Organise the crew.");
+    await description.fill("Coordinate the crew and lighting.");
+    await page.getByText("Save", { exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByText("Coordinate the crew and lighting.")).toBeVisible();
+    for (const open of [false, true]) {
+      const transition = await branch.evaluate(async (button) => {
+        (button as HTMLButtonElement).click();
+        await new Promise(requestAnimationFrame);
+        const panel = document.getElementById(button.getAttribute("aria-controls") ?? "");
+        return panel
+          ?.getAnimations()
+          .some((a) => a instanceof CSSTransition && a.transitionProperty === "grid-template-rows");
+      });
+      expect(transition).toBe(true);
+      await expect(branch).toHaveAttribute("aria-expanded", String(open));
+      await expect(page.getByLabel("Edit Lighting")).toBeVisible({ visible: open });
+    }
     await page.getByLabel("Edit Production").click();
     await page.getByLabel("Reports to").selectOption({ label: "Lighting" });
     await page.getByText("Save", { exact: true }).click();

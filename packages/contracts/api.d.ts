@@ -319,6 +319,7 @@ export interface paths {
                 content: {
                     "application/json": {
                         name: string;
+                        description?: string;
                         /** Format: uuid */
                         id: string | null;
                         /** Format: uuid */
