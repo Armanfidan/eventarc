@@ -71,6 +71,14 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
     }
     await page.goto(`/${org}/events/${event}?view=Lifecycle`);
     await expect(page.locator(".flowNode")).toHaveCount(18);
+    await expect(page.locator(".react-flow__handle-top")).toHaveCount(18);
+    const picker = page.getByLabel("Relationships");
+    if (await page.evaluate(() => CSS.supports("appearance:base-select"))) {
+      await picker.click();
+      await expect(picker).toHaveJSProperty("value", "workflow");
+      await page.screenshot({ path: info.outputPath("picker.png") });
+      await page.keyboard.press("Escape");
+    }
     await page.getByRole("button", { name: "Expand Work 0", exact: true }).click();
     await expect(page.locator(".flowNode")).toHaveCount(27);
     await checkLifecycleLinks();

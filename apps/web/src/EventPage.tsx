@@ -1,3 +1,4 @@
+import { prerequisiteOption } from "./prerequisiteOption";
 import { Temporal } from "@js-temporal/polyfill";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -277,6 +278,8 @@ export function EventPage({
         e.key === "Escape" &&
         !selected &&
         !e.defaultPrevented &&
+        !(e.target instanceof HTMLOptionElement) &&
+        !(CSS.supports("selector(select:open)") && document.querySelector("select:open")) &&
         !document.querySelector("dialog[open]")
       )
         close();
@@ -798,7 +801,15 @@ export function EventPage({
                   >
                     {nodes.map(
                       (n, i) =>
-                        n !== focus && (
+                        n !== focus &&
+                        (focus.needs.includes(i) ||
+                          prerequisiteOption(
+                            focus.kind,
+                            focus.parent,
+                            n.kind,
+                            n.parent,
+                            (id) => nodes[id]?.kind,
+                          )) && (
                           <label key={n.id} className="choice">
                             <input
                               type="checkbox"

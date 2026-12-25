@@ -19,6 +19,7 @@ import {
   type Step,
 } from "../../../packages/workflow/src/plan";
 import { Assignees, assignees } from "./Assignees";
+import { prerequisiteOption } from "./prerequisiteOption";
 import { IntegerInput } from "./IntegerInput";
 import "./workflowList.css";
 
@@ -102,6 +103,13 @@ function Prerequisites({
     .map((n, j) => ({ n, j }))
     .filter(
       ({ n, j }) =>
+        prerequisiteOption(
+          steps[index].kind,
+          steps[index].parent,
+          n.kind,
+          n.parent,
+          (id) => steps[id]?.kind,
+        ) &&
         ready(steps, j) &&
         j !== index &&
         `${n.kind} ${n.title}`.toLowerCase().includes(query.toLowerCase().trim()),

@@ -340,6 +340,3 @@
 .graphCanvas .flowGroup .react-flow__handle {
   pointer-events: auto;
 }
-.graphCanvas .flowGroup :is(.react-flow__handle-left, .react-flow__handle-right) {
-  top: 34px;
-}

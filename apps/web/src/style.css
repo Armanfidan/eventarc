@@ -671,3 +671,99 @@ textarea:focus-visible {
   outline: 3px solid #776be9;
   outline-offset: 3px;
 }
+
+/* Keep native form controls, keyboard navigation and mobile pickers. */
+body select:not([multiple]):not(.workspaceSelect select) {
+  appearance: none;
+  padding-inline: 12px 34px;
+  border: 1px solid #dce0ec;
+  border-radius: 10px;
+  background: white
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M4 6l4 4 4-4' fill='none' stroke='%23656a81' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+    right 11px center no-repeat;
+  box-shadow: 0 1px 2px #232e5208;
+  text-overflow: ellipsis;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+body select:not([multiple]):hover:enabled {
+  border-color: #b4b7d4;
+}
+body select:not([multiple]):is(:focus-visible, :open) {
+  outline: none;
+  border-color: #8278ed;
+  box-shadow: 0 0 0 3px #6758e51c;
+}
+body select:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+@supports (appearance: base-select) {
+  body select:not([multiple]):not(.workspaceSelect select),
+  .sidebar .workspaceSelect select,
+  select:not([multiple])::picker(select) {
+    appearance: base-select;
+  }
+  body select:not([multiple]) {
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  select::picker-icon {
+    display: none;
+  }
+  select:not([multiple])::picker(select) {
+    background: white;
+    color: #24283c;
+    font:
+      500 13px / 1.45 "Inter Variable",
+      sans-serif;
+    padding: 5px;
+    margin-block: 5px;
+    border: 1px solid #e1e3ee;
+    border-radius: 14px;
+    box-shadow:
+      0 14px 38px #20243e24,
+      0 2px 6px #20243e0a;
+    min-width: min(190px, 90vw);
+    max-width: min(420px, 94vw);
+    max-height: min(340px, 45dvh);
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+  select:not([multiple]) option {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-radius: 8px;
+    padding: 9px 12px;
+    cursor: pointer;
+    margin: 1px 0;
+  }
+  select:not([multiple]) option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--blue);
+    font-weight: 700;
+  }
+  select:not([multiple]) option:checked {
+    background: #eeecff;
+    color: #4638c8;
+    font-weight: 620;
+  }
+  select:not([multiple]) option:enabled:is(:focus-visible, :hover) {
+    background: #f1f3fa;
+    outline: 0;
+  }
+  select:not([multiple]) option:checked:is(:focus-visible, :hover) {
+    background: #e5e2ff;
+  }
+  select:not([multiple]) option:disabled {
+    color: #9498a9;
+    cursor: default;
+  }
+}

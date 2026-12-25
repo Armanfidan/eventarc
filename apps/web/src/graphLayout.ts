@@ -10,14 +10,11 @@ import {
 const engine = new Elk({ workerUrl });
 export const W = 212,
   H = 98;
-export const nodeWidth = (n: Vertex | undefined, vertical: boolean) =>
-  !vertical && n?.kind === "anchor" ? (n.id.endsWith(":delivery") ? 178 : 140) : W;
 export type Point = { x: number; y: number };
 export type Layout = {
   positions: Map<string, Point>;
   frames?: Map<string, { width: number; height: number }>;
-  vertical: boolean;
-  bands: { owner: string; y: number; width: number; height: number }[];
+  bands: { owner: string; x: number; width: number; height: number }[];
 };
 
 export function visible(
@@ -96,22 +93,21 @@ export async function arrange(
   nodes: Vertex[],
   edges: Arc[],
   lanes: boolean,
-  vertical: boolean,
   hierarchy?: Arc[],
 ): Promise<Layout> {
-  if (hierarchy) return arrangeGroups(nodes, edges, vertical, hierarchy);
+  if (hierarchy) return arrangeGroups(nodes, edges, hierarchy);
   const result = await engine.layout({
     id: "root",
     layoutOptions: {
       "elk.algorithm": "layered",
-      "elk.direction": vertical ? "DOWN" : "RIGHT",
+      "elk.direction": "DOWN",
       "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
       "elk.layered.crossingMinimization.forceNodeModelOrder": "true",
       "elk.spacing.nodeNode": "32",
       "elk.layered.spacing.nodeNodeBetweenLayers": "46",
       "elk.separateConnectedComponents": "true",
     },
-    children: nodes.map((n) => ({ id: n.id, width: nodeWidth(n, vertical), height: H })),
+    children: nodes.map((n) => ({ id: n.id, width: W, height: H })),
     edges: edges.map((e, i) => ({ id: `edge${i}`, sources: [e.source], targets: [e.target] })),
   });
   const positions = new Map<string, Point>();
@@ -124,35 +120,30 @@ export async function arrange(
       group.push(n);
       groups.set(n.owner, group);
     }
-    let top = 0;
-    const width = Math.max(...Array.from(positions.values(), (p) => p.x)) + W + 64;
+    let left = 0;
+    const height = Math.max(...Array.from(positions.values(), (p) => p.y)) + H + 74;
     for (const [owner, group] of groups) {
       const ends: number[] = [];
       for (const n of group.sort(
-        (a, b) => (positions.get(a.id)?.x ?? 0) - (positions.get(b.id)?.x ?? 0),
+        (a, b) => (positions.get(a.id)?.y ?? 0) - (positions.get(b.id)?.y ?? 0),
       )) {
-        const x = (positions.get(n.id)?.x ?? 0) + 24;
-        let row = ends.findIndex((end) => end < x);
-        if (row === -1) row = ends.length;
-        ends[row] = x + W + 16;
-        positions.set(n.id, { x, y: top + 42 + row * (H + 24) });
+        const y = (positions.get(n.id)?.y ?? 0) + 48;
+        let col = ends.findIndex((end) => end < y);
+        if (col === -1) col = ends.length;
+        ends[col] = y + H + 12;
+        positions.set(n.id, { x: left + 20 + col * (W + 24), y });
       }
-      const height = 42 + ends.length * (H + 24);
-      bands.push({ owner, y: top, width, height });
-      top += height + 8;
+      const width = 16 + ends.length * (W + 24);
+      bands.push({ owner, x: left, width, height });
+      left += width + 8;
     }
   }
-  return { positions, bands, vertical };
+  return { positions, bands };
 }
 
 // Project cross-boundary links onto sibling boxes for layout only. The canvas
 // still draws every visible dependency between its original endpoints.
-async function arrangeGroups(
-  nodes: Vertex[],
-  edges: Arc[],
-  vertical: boolean,
-  hierarchy: Arc[],
-): Promise<Layout> {
+async function arrangeGroups(nodes: Vertex[], edges: Arc[], hierarchy: Arc[]): Promise<Layout> {
   const parent = new Map(
     hierarchy.filter((e) => e.kind === "contains").map((e) => [e.target, e.source]),
   );
@@ -196,7 +187,7 @@ async function arrangeGroups(
       id,
       layoutOptions: {
         "elk.algorithm": "layered",
-        "elk.direction": vertical ? "DOWN" : "RIGHT",
+        "elk.direction": "DOWN",
         "elk.padding":
           id === "root"
             ? "[top=12,left=12,right=12,bottom=12]"
@@ -207,7 +198,7 @@ async function arrangeGroups(
       },
       children: members.map((n) => {
         if (groups.has(n.id)) return box(n.id);
-        return { id: n.id, width: nodeWidth(n, vertical), height: H };
+        return { id: n.id, width: W, height: H };
       }),
       edges: [...links.values()],
     };
@@ -225,5 +216,5 @@ async function arrangeGroups(
     }
   }
   place(result, 0, 0);
-  return { positions, vertical, bands: [], frames };
+  return { positions, bands: [], frames };
 }

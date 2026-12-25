@@ -306,13 +306,11 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
     await editor
       .getByRole("textbox", { name: "Name", exact: true, disabled: false })
       .fill("Final review");
-    await editor.locator(".stepSummary").filter({ hasText: "Final review" }).click();
-    await editor.locator(".step-checkpoint").getByText("Add task").click();
     await editor
-      .getByRole("textbox", { name: "Name", exact: true, disabled: false })
-      .fill("Review assets");
-    await click("Prerequisites");
-    await expect(editor.getByRole("checkbox", { name: /Final review/ })).toBeDisabled();
+      .locator(".step-checkpoint")
+      .getByRole("button", { name: "Prerequisites", exact: true, disabled: false })
+      .click();
+    await expect(editor.getByRole("checkbox", { name: /Announcement ready/ })).toHaveCount(0);
     const prerequisite = editor.getByRole("checkbox", { name: /Produce artwork/ });
     const dependent = editor.getByRole("checkbox", { name: /Approve artwork/ });
     await dependent.check();
@@ -322,6 +320,17 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
     await expect(prerequisite).not.toBeChecked();
     await prerequisite.check();
     await dependent.check();
+    await click("Done");
+    await editor.locator(".stepSummary").filter({ hasText: "Final review" }).click();
+    await editor.locator(".step-checkpoint").getByText("Add task").click();
+    await editor
+      .getByRole("textbox", { name: "Name", exact: true, disabled: false })
+      .fill("Review assets");
+    await editor
+      .locator(".step-checkpoint")
+      .getByRole("button", { name: "Prerequisites", exact: true, disabled: false })
+      .click();
+    await expect(editor.locator(".prereqOptions input")).toHaveCount(0);
     await click("Done");
     await editor.locator(".stepSummary").filter({ hasText: "Review assets" }).click();
     await editor.locator(".step-milestone").last().getByText("Add task", { exact: true }).click();
@@ -349,7 +358,7 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
       "Doors open",
     ]);
     await page.screenshot({ path: info.outputPath("overview.png"), fullPage: true });
-    await overview.locator(".step-checkpoint .step-task .stepSummary").press("Enter");
+    await overview.locator(".step-checkpoint > .stepSummary").press("Enter");
     await overview
       .locator(".stepFacts")
       .getByRole("button", { name: "Produce artwork", exact: true })
@@ -383,6 +392,7 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
         }),
       )
       .toBe(true);
+    await expect(overview.locator(".flowGroup.checkpoint .react-flow__handle-top")).toHaveCount(1);
     await overview.locator(".graphCanvas").screenshot({ path: info.outputPath("nested.png") });
     await page.setViewportSize({ width: 390, height: 850 });
     await expect(overview.locator(".flowGroup.checkpoint .react-flow__handle-top")).toHaveCount(1);
@@ -409,13 +419,16 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
       "Event Complete",
       "End",
     ]);
-    const review = editor.locator(".step-milestone .step-checkpoint .step-task");
+    const review = editor.locator(".step-milestone .step-checkpoint");
     await expect(review).toContainText("2 prerequisites");
     await page.setViewportSize({ width: 390, height: 850 });
     await review.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath("checkpoint.png") });
-    await review.locator(".stepSummary").press("Enter");
-    await click("Prerequisites");
+    await review.locator(":scope > .stepSummary").press("Enter");
+    await editor
+      .locator(".step-checkpoint")
+      .getByRole("button", { name: "Prerequisites", exact: true, disabled: false })
+      .click();
     await expect(editor.locator(".prereqOptions input:checked")).toHaveCount(2);
     await editor.locator(".prereqMenu").scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath("dropdown.png") });

@@ -14,8 +14,9 @@ import "@xyflow/react/dist/style.css";
 import { ChevronRight, Layers, List, Map as MapIcon, Minus, Plus } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Relation, trace, type Vertex } from "../../../packages/workflow/src/graph";
+import { prerequisiteOption } from "./prerequisiteOption";
 import type { GraphProps } from "./GraphPanel";
-import { arrange, H, type Layout, nodeWidth, visible, W } from "./graphLayout";
+import { arrange, H, type Layout, visible, W } from "./graphLayout";
 import "./graph.css";
 
 const colors: Record<Exclude<Relation, "completion">, string> = {
@@ -37,17 +38,12 @@ type CardData = {
   choose: () => void;
   editing: boolean;
   date: string;
-  vertical: boolean;
 };
 function Card({ data }: { data: CardData }) {
   const { n, count, choose, toggle, editing, date } = data;
   return (
     <>
-      <Handle
-        position={data.vertical ? Position.Top : Position.Left}
-        type="target"
-        isConnectable={editing && n.editable}
-      />
+      <Handle position={Position.Top} type="target" isConnectable={editing && n.editable} />
       <button
         type="button"
         onClick={choose}
@@ -76,7 +72,7 @@ function Card({ data }: { data: CardData }) {
         </button>
       )}
       <Handle
-        position={data.vertical ? Position.Bottom : Position.Right}
+        position={Position.Bottom}
         type="source"
         isConnectable={editing && n.kind !== "anchor"}
       />
@@ -110,18 +106,16 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
   const [busy, setBusy] = useState(false),
     [message, tell] = useState(""),
     [source, setSource] = useState("");
-  const [narrow, setNarrow] = useState(() => window.matchMedia("(max-width:650px)").matches);
-  useEffect(() => {
-    const mq = window.matchMedia("(max-width:650px)");
-    const update = () => setNarrow(mq.matches);
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
   const panel = useTabSlide(mode);
   const inspector = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLDivElement>(null);
   const api = useRef<ReactFlowInstance | null>(null);
   const byId = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
+  const parents = useMemo(
+    () =>
+      new Map(graph.edges.filter((e) => e.kind === "contains").map((e) => [e.target, e.source])),
+    [graph],
+  );
   const groups = useMemo(
     () => new Set(graph.edges.filter((e) => e.kind === "contains").map((e) => e.source)),
     [graph],
@@ -141,7 +135,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     let active = true;
     fail(false);
     if (nodes.length)
-      arrange(nodes, edges, mode === 2, narrow && mode !== 2, mode === 1 ? graph.edges : undefined)
+      arrange(nodes, edges, mode === 2, mode === 1 ? graph.edges : undefined)
         .then((next) => {
           if (active) setLayout(next);
         })
@@ -151,52 +145,33 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
     return () => {
       active = false;
     };
-  }, [nodes, edges, mode, narrow, graph.edges]);
+  }, [nodes, edges, mode, graph.edges]);
   function frameGraph(instance: ReactFlowInstance, scene: Layout) {
     const bounds = canvas.current?.getBoundingClientRect();
     if (!bounds || !scene.positions.size) return;
     const points = [...scene.positions.values()];
     const left = Math.min(...points.map((p) => p.x)),
       right = Math.max(
-        ...Array.from(
-          scene.positions,
-          ([id, p]) =>
-            p.x + (scene.frames?.get(id)?.width ?? nodeWidth(byId.get(id), scene.vertical)),
-        ),
+        ...Array.from(scene.positions, ([id, p]) => p.x + (scene.frames?.get(id)?.width ?? W)),
       );
-    const top = Math.min(...points.map((p) => p.y)),
-      bottom = Math.max(
-        ...Array.from(scene.positions, ([id, p]) => p.y + (scene.frames?.get(id)?.height ?? H)),
+    const top = Math.min(...points.map((p) => p.y));
+    // Keep the first step visible in wide, parallel workflows. Pan down for later stages.
+    const zoom = Math.min(1, Math.max(0.5, (bounds.width - 32) / (right - left)));
+    const first = nodes.find((n) => n.kind !== "anchor");
+    const focus =
+      mode === 0 && first
+        ? scene.positions.get(first.id)
+        : scene.positions.get(`${graph.id}:conception`);
+    let x = (bounds.width - (right - left) * zoom) / 2 - left * zoom;
+    if (focus && (right - left) * zoom > bounds.width)
+      x = Math.min(
+        16 - left * zoom,
+        Math.max(bounds.width - 16 - right * zoom, bounds.width / 2 - (focus.x + W / 2) * zoom),
       );
-    // On phones, fit parallel branches across the viewport and pan down the timeline.
-    const mobileGroups = scene.vertical && scene.frames;
-    const zoom = mobileGroups
-      ? Math.min(0.85, Math.max(0.4, (bounds.width - 24) / (right - left)))
-      : Math.min(
-          1,
-          Math.max(
-            scene.frames ? 0.5 : 0.74,
-            Math.min((bounds.width - 48) / (right - left), (bounds.height - 64) / (bottom - top)),
-          ),
-        );
-    const start = scene.positions.get(`${graph.id}:conception`);
-    let x =
-      Math.max(mobileGroups ? 12 : 24, (bounds.width - (right - left) * zoom) / 2) - left * zoom;
-    let y = Math.max(40, (bounds.height - (bottom - top) * zoom) / 2) - top * zoom;
-    if (mode === 0 && bottom - top > bounds.height / zoom) {
-      const first = nodes.find((n) => n.kind !== "anchor");
-      const firstY = first && scene.positions.get(first.id)?.y;
-      if (firstY !== undefined) y = 32 - firstY * zoom;
-    }
-    if (scene.vertical) {
-      const root = start ?? points[0];
-      if (!scene.frames || (right - left) * zoom > bounds.width)
-        x = bounds.width / 2 - (root.x + W / 2) * zoom;
-      y = 24 - top * zoom;
-    }
+    let y = 24 - top * zoom;
     if (mode === 2) {
-      x = 16;
-      y = 16;
+      x = 12;
+      y = 12;
     }
     instance.setViewport({ x, y, zoom });
   }
@@ -263,7 +238,6 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
             : "";
     const data: CardData = {
       n,
-      vertical: layout?.vertical ?? false,
       count: totals.get(n.id) ?? 0,
       editing,
       date: format(n, zone),
@@ -276,7 +250,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
         type: "card",
         position,
         data,
-        width: frame?.width ?? nodeWidth(n, layout?.vertical ?? false),
+        width: frame?.width ?? W,
         height: frame?.height ?? H,
         zIndex: frame ? (n.kind === "milestone" ? -2 : -1) : 0,
         className: [
@@ -293,7 +267,7 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       id: `lane${i}`,
       type: "band",
       data: { label: b.owner },
-      position: { x: 0, y: b.y },
+      position: { x: b.x, y: 0 },
       width: b.width,
       height: b.height,
       selectable: false,
@@ -531,6 +505,13 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
                       n.kind !== "anchor" &&
                       (!template || n.editable) &&
                       n !== current &&
+                      prerequisiteOption(
+                        current.kind,
+                        parents.get(current.id),
+                        n.kind,
+                        parents.get(n.id),
+                        (id) => byId.get(id)?.kind,
+                      ) &&
                       !needs.includes(n.id),
                   )
                   .map((n) => (

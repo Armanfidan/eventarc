@@ -1,3 +1,4 @@
+import { prerequisiteOption } from "./prerequisiteOption";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
@@ -67,6 +68,7 @@ export function TeamControls({
   admin,
   deadline,
 }: { admin: boolean; deadline: string } & Props) {
+  const [parent, setParent] = useState<number | null>(null);
   const [assignment, change] = useState<Partial<Step>>({});
   const selected = {
     title: "",
@@ -169,7 +171,10 @@ export function TeamControls({
           </label>
           <label>
             Milestone or checkpoint
-            <select name="parent">
+            <select
+              name="parent"
+              onChange={(e) => setParent(e.target.value === "" ? null : Number(e.target.value))}
+            >
               <option value="">Event level</option>
               {life.nodes.map(
                 (n, i) =>
@@ -184,12 +189,21 @@ export function TeamControls({
           </label>
           <details>
             <summary>Prerequisites</summary>
-            {life.nodes.map((n, i) => (
-              <label key={n.id} className="choice">
-                <input type="checkbox" name="needs" value={i} />
-                {n.title}
-              </label>
-            ))}
+            {life.nodes.map(
+              (n, i) =>
+                prerequisiteOption(
+                  "task",
+                  parent,
+                  n.kind,
+                  n.parent,
+                  (id) => life.nodes[id]?.kind,
+                ) && (
+                  <label key={n.id} className="choice">
+                    <input type="checkbox" name="needs" value={i} />
+                    {n.title}
+                  </label>
+                ),
+            )}
           </details>
         </>
       )}
