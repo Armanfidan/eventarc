@@ -182,8 +182,12 @@ dialog.drawer {
 }
 .planFacts > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  grid-template-columns: clamp(88px, 22%, 128px) minmax(0, 1fr);
   gap: 10px;
+}
+.planFacts dt,
+.planFacts dd {
+  overflow-wrap: anywhere;
 }
 .planFacts dt {
   color: var(--muted);
@@ -230,9 +234,6 @@ dialog.drawer {
   .planGrid .stepFacts {
     margin-inline: 8px;
     font-size: 12px;
-  }
-  .planGrid .planFacts > div {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
   }
 }
 
