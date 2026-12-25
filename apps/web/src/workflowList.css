@@ -1,0 +1,498 @@
+.editorSection,
+.stepActions,
+.stepActions button,
+.stepSummary,
+.stepMeta,
+.stepMeta > span,
+.prereqTrigger,
+.findStep,
+.menuActions {
+  display: flex;
+  align-items: center;
+}
+.editorSection {
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+  margin: 20px 0 14px;
+  padding-top: 16px;
+}
+.editorSection h3 {
+  margin: 0;
+  font-size: 17px;
+}
+.editorSection .outline {
+  padding: 8px 12px;
+  color: var(--blue);
+}
+.plans .editor form > section {
+  padding: 6px 16px 14px;
+  background: #f8f9fc;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.workflowSteps,
+.nestedTasks {
+  display: grid;
+  gap: 24px;
+}
+.stepCard {
+  min-width: 0;
+  border: 1px solid #d8dcea;
+  border-radius: 14px;
+  position: relative;
+  overflow-wrap: anywhere;
+  --accent: #5446d9;
+  --tint: #eae7ff;
+  background: #f7f8fd;
+}
+.stepCard + .stepCard:before {
+  content: "";
+  width: 1px;
+  height: 24px;
+  position: absolute;
+  top: -25px;
+  background: #cfd4e4;
+  left: 50%;
+}
+.stepCard.step-checkpoint {
+  margin: 0 20px;
+  --accent: #087e75;
+  --tint: #d8f5ed;
+  border-color: #c6e3df;
+  background: #f4fbf9;
+}
+.stepCard.step-task {
+  background: white;
+  --accent: #536079;
+  --tint: #eff2f8;
+  border-radius: 10px;
+  border-color: #e0e3ed;
+}
+.stepSummary {
+  width: 100%;
+  padding: 16px;
+  gap: 12px;
+  text-align: left;
+  border-radius: inherit;
+}
+.stepSummary:hover {
+  background: #5456a506;
+}
+.stepSymbol {
+  align-self: flex-start;
+  border-radius: 10px;
+  background: var(--tint);
+  color: var(--accent);
+  padding: 9px;
+}
+.stepInfo {
+  flex: 1;
+  min-width: 0;
+}
+.stepInfo > small {
+  display: block;
+  text-transform: uppercase;
+  color: var(--accent);
+  letter-spacing: 0.06em;
+  font-weight: 650;
+  font-size: 10px;
+}
+.stepInfo strong {
+  display: block;
+  font-size: 16px;
+  margin: 4px 0 6px;
+  letter-spacing: -0.025em;
+}
+.stepMeta {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  color: #5d6378;
+}
+.stepMeta > span {
+  gap: 5px;
+  min-width: 0;
+}
+.stepMeta svg.lucide,
+.stepActions svg.lucide {
+  width: 14px;
+  height: 14px;
+}
+.stepArrow {
+  color: #747b91;
+}
+.stepSummary[aria-expanded="true"] .stepArrow,
+.prereqTrigger[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.nestedTasks {
+  margin: 0 14px;
+  gap: 12px;
+}
+.nestedTasks > .stepCard + .stepCard:before {
+  top: -13px;
+  height: 12px;
+  left: 28px;
+}
+.step-task .stepSummary {
+  padding: 12px;
+  gap: 10px;
+}
+.step-task .stepSymbol {
+  padding: 7px;
+}
+.step-task .stepInfo strong {
+  font-size: 14px;
+}
+.stepActions {
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 14px 18px;
+}
+.stepActions button {
+  font-size: 13px;
+  color: var(--blue);
+  font-weight: 550;
+  gap: 5px;
+}
+.rootActions {
+  padding: 16px 0 0;
+  gap: 9px;
+}
+.stepSettings {
+  min-width: 0;
+  border: 0;
+  margin: 0 14px 14px;
+  padding: 4px 0 12px;
+  border-block: 1px solid var(--line);
+}
+.step-task .stepSettings {
+  border-bottom: 0;
+  margin-bottom: 0;
+}
+.stepSettings select {
+  background: white;
+}
+.stepSettings .danger {
+  padding: 6px 0;
+}
+.plans .editor form footer {
+  z-index: 3;
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+}
+.prereq {
+  font-weight: 550;
+  font-size: 13px;
+  margin: 10px 0;
+}
+.prereqTrigger {
+  justify-content: space-between;
+  gap: 8px;
+  background: white;
+  border: 1px solid #d2d6e1;
+  padding: 8px 12px;
+  width: 100%;
+  min-height: 42px;
+  text-align: left;
+  margin-top: 8px;
+  border-radius: 9px;
+  color: #646a7f;
+}
+.prereqTrigger > span {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-weight: 400;
+}
+.chosen {
+  border-radius: 6px;
+  background: #efedff;
+  padding: 4px 8px;
+  color: #4338bc;
+  font-weight: 550;
+}
+.prereqMenu {
+  border: 1px solid #d8daea;
+  box-shadow: 0 6px 16px #1b24480c;
+  border-radius: 10px;
+  margin-top: 5px;
+  background: white;
+  overflow: hidden;
+}
+.findStep {
+  padding: 0 12px;
+  gap: 8px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line);
+}
+.findStep input {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  font-size: 13px;
+}
+.prereqOptions {
+  max-height: 200px;
+  overflow: auto;
+  padding: 5px;
+}
+.plans .prereqOptions label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  margin: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.prereqOptions input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.prereqOptions label:hover,
+.prereqOptions label:has(:checked) {
+  background: #f4f3ff;
+}
+.prereqOptions label:has(:disabled) {
+  color: var(--muted);
+  cursor: default;
+}
+.prereqOptions small {
+  display: block;
+  font-size: 11px;
+  text-transform: capitalize;
+  margin-top: 3px;
+  color: var(--muted);
+}
+.menuActions {
+  padding: 11px 14px;
+  justify-content: space-between;
+  color: var(--blue);
+  border-top: 1px solid var(--line);
+}
+.menuActions button:disabled {
+  opacity: 0.5;
+}
+@media (max-width: 560px) {
+  .plans dialog.editor {
+    padding: 16px;
+    width: 95vw;
+  }
+  .plans .editor form footer {
+    bottom: -16px;
+  }
+  .plans .editor .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .nestedTasks {
+    margin: 0 7px;
+  }
+  .stepCard.step-checkpoint {
+    margin: 0 7px;
+  }
+  .stepSummary,
+  .step-task .stepSummary {
+    padding: 12px 9px;
+    gap: 7px;
+  }
+  .stepSymbol,
+  .step-task .stepSymbol {
+    padding: 5px;
+  }
+  .stepMeta {
+    align-items: start;
+    flex-direction: column;
+  }
+  .stepActions {
+    padding: 12px 8px;
+    gap: 10px;
+  }
+  .stepSettings {
+    margin-inline: 10px;
+  }
+}
+.fieldList {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.fieldRow + .fieldRow {
+  border-top: 1px solid var(--line);
+}
+.fieldRow summary {
+  cursor: pointer;
+  padding: 12px 14px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.fieldRow summary:hover,
+.fieldRow[open] {
+  background: #f7f8fd;
+}
+.fieldRow summary small {
+  float: right;
+  color: var(--muted);
+  font-weight: 400;
+}
+.fieldSettings {
+  padding: 0 14px 14px;
+}
+.fieldSettings select[multiple] {
+  height: auto;
+}
+.restoreField {
+  font-size: 13px;
+  color: var(--blue);
+  margin: 10px 12px 0 0;
+}
+.stepDescription {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  grid-column: 1 / -1;
+}
+.stepGrip {
+  position: absolute;
+  left: 3px;
+  top: 12px;
+  padding: 7px 2px;
+  cursor: grab;
+  color: #878ea8;
+  border-radius: 6px;
+}
+.stepGrip:active {
+  cursor: grabbing;
+}
+.stepGrip:hover,
+.stepGrip:focus-visible {
+  color: var(--blue);
+  background: #eae7ff;
+}
+.stepGrip svg {
+  pointer-events: none;
+  width: 18px;
+}
+.stepGrip + .stepSummary {
+  padding-left: 30px;
+}
+.dropTarget {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+.assignees {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.assignees .prereqOptions strong {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  padding: 8px;
+}
+.assignees .prereqOptions .choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+.assignees .choice input {
+  width: 16px;
+  height: 16px;
+}
+.assignees .prereqTrigger svg {
+  flex-shrink: 0;
+}
+.plans .stepSettings .pair:has(.assignees) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 560px) {
+  .plans .stepSettings .pair:has(.assignees) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+fieldset.stepCard {
+  padding: 0;
+  margin-block: 0;
+  margin-inline: 0;
+}
+fieldset.step-checkpoint.stepCard {
+  margin-inline: clamp(7px, 2vw, 20px);
+}
+fieldset.assignees {
+  padding: 0;
+  border: 0;
+}
+.workflowSteps > * + .workflowStage::before,
+.workflowStage + .stepCard::before {
+  content: "";
+  position: absolute;
+  width: 1px;
+  height: 24px;
+  left: 50%;
+  top: -25px;
+  background: #cfd4e4;
+}
+.workflowStage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #292c4c;
+  padding: 12px 16px;
+  border-radius: 12px;
+  color: white;
+  font-size: 14px;
+}
+.workflowStage span {
+  color: #cdcced;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.nestedTasks > fieldset.step-checkpoint.stepCard {
+  margin-inline: 0;
+}
+.nestedTasks:last-child {
+  padding-bottom: 14px;
+}
+.blueprintFields {
+  width: 100%;
+  table-layout: fixed;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  border-spacing: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: #575e76;
+  overflow-wrap: anywhere;
+}
+.blueprintFields :is(th, td) {
+  padding: 11px clamp(5px, 1vw, 14px);
+  text-align: left;
+}
+.blueprintFields thead {
+  background: #f4f5fa;
+}
+.blueprintFields tbody :is(th, td) {
+  border-top: 1px solid var(--line);
+}
+.blueprintFields th:first-child {
+  width: 45%;
+}
+.blueprintFields tbody th {
+  color: #272b44;
+}
+.blueprintFields small {
+  display: block;
+  color: #676d84;
+  font-weight: 400;
+  margin-top: 4px;
+}
