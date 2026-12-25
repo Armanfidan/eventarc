@@ -68,7 +68,9 @@ export function Welcome({ session }: { session: Session | null }) {
   });
   return (
     <main className="welcome">
-      <div className="brand">eventArc</div>
+      <div className="brand">
+        <span>eventArc</span>
+      </div>
       <h1>{invite ? "Team invitation" : session ? "Create organisation" : "Welcome back"}</h1>
       {!session ? (
         <>
