@@ -1,0 +1,128 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "vitest";
+import { connect } from "../../../packages/db/src";
+import { type Life, standardFields } from "../../../packages/workflow/src/plan";
+import { buildApp } from "./app";
+import { digest, origin, secret } from "./auth";
+
+test("blueprint assignments resolve live membership once, without an implicit creator", async () => {
+  const db = connect(),
+    app = await buildApp(db),
+    pool = db.$client;
+  const org = randomUUID(),
+    actors = Array.from({ length: 4 }, () => randomUUID()),
+    tokens = actors.map(() => secret());
+  const [owner, a, b, c] = actors;
+  const [lighting, production] = [randomUUID(), randomUUID()];
+  async function api(path: string, payload?: Record<string, unknown>, who = 0, status = 200) {
+    const reply = await app.inject({
+      method: payload ? "POST" : "GET",
+      url: `/api/v1/${path}`,
+      headers: { origin, cookie: `session5173=${tokens[who]}`, "x-organisation": org },
+      payload,
+    });
+    expect(reply.statusCode, reply.body).toBe(status);
+    return reply.json();
+  }
+  try {
+    await pool.query("insert into organisations values($1,'Fixture')", [org]);
+    for (const [i, id] of actors.entries()) {
+      await pool.query("insert into users values($1,$2,$3)", [
+        id,
+        `${id}@example.test`,
+        `Person ${i}`,
+      ]);
+      await pool.query("insert into memberships values($1,$2,$3)", [
+        org,
+        id,
+        i ? "member" : "owner",
+      ]);
+      await pool.query("insert into sessions values($1,$2,now()+interval '5 minutes')", [
+        digest(tokens[i]),
+        id,
+      ]);
+    }
+    await pool.query(
+      "insert into roles(org,id,name) values($1,$2,'Lighting'),($1,$3,'Production')",
+      [org, lighting, production],
+    );
+    await pool.query("insert into role_memberships values($1,$2,$3),($1,$4,$5)", [
+      org,
+      lighting,
+      a,
+      production,
+      c,
+    ]);
+    const job = {
+      title: "Rig",
+      offset: -1,
+      role: lighting,
+      extraRoles: [production],
+      members: [a, b],
+      description: "Check every fixture",
+    };
+    const data = {
+      name: "Launch",
+      base: null,
+      fields: standardFields.filter((f) => f.key !== "venue"),
+      steps: [
+        { title: "Ready", offset: 0, role: null, description: "Before doors" },
+        job,
+        { title: "Unclaimed", offset: 0, role: null },
+      ],
+    };
+    await api(
+      "workflow/blueprints",
+      { ...data, steps: [data.steps[0], { ...job, members: [randomUUID()] }] },
+      0,
+      400,
+    );
+    const version = (await api("workflow/blueprints", data)).id;
+    await api("workflow/status", { id: version, action: "publish" });
+    const event = (
+      await api(
+        "demo/events",
+        { organisation: org, version, name: "Event", day: "2032-01-01", venue: "", cover: 0 },
+        0,
+        201,
+      )
+    ).id;
+    await api(`demo/events/${event}/activate`, {});
+    const life = async (who: number): Promise<Life> =>
+      (await api("demo/events", undefined, who))[0].lifecycle;
+    const before = await life(0);
+    expect(before.nodes[0].description).toBe("Before doors");
+    expect(before.nodes[1]).toMatchObject({
+      description: job.description,
+      mine: false,
+      members: [a, b],
+      extraRoles: [production],
+    });
+    expect(before.nodes[2]).toMatchObject({ owner: "Unassigned", mine: false, direct: null });
+    for (const i of [1, 2, 3]) {
+      expect((await life(i)).nodes[1].mine).toBe(true);
+      expect((await api("workflow/inbox", undefined, i)).messages).toHaveLength(1);
+    }
+    await api(
+      "workflow/action",
+      {
+        event,
+        item: before.nodes[1].id,
+        action: "handover",
+        direct: owner,
+        revision: before.revision,
+      },
+      2,
+    );
+    expect((await life(0)).nodes[1].members).toEqual([a, owner]);
+    await api("team/members", { actor: c, permission: "member", roles: [] });
+    expect((await life(3)).nodes[1].mine).toBe(false);
+    expect((await api("workflow/inbox", undefined, 3)).messages).toHaveLength(0);
+  } finally {
+    await app.close();
+    await pool.query("delete from organisations where id=$1", [org]);
+    await pool.query("delete from sessions where actor=any($1)", [actors]);
+    await pool.query("delete from users where id=any($1)", [actors]);
+    await pool.end();
+  }
+});
