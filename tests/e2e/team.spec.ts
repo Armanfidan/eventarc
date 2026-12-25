@@ -563,6 +563,15 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     const first = await gripA.boundingBox();
     const second = await summary("Approve artwork").boundingBox();
     if (!first || !second) throw Error("Missing task cards");
+    const frames = await summary("Approve artwork").evaluateHandle((el) => {
+      const positions: number[] = [];
+      function sample() {
+        positions.push(el.getBoundingClientRect().top);
+        if (positions.length < 120 && el.isConnected) requestAnimationFrame(sample);
+      }
+      sample();
+      return positions;
+    });
     await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
     await page.mouse.down();
     const x = second.x + second.width / 2,
@@ -573,6 +582,13 @@ test("field defaults, task settings, signed offsets and drag order survive publi
     await expect
       .poll(async () => (await summary("Approve artwork").boundingBox())?.y ?? Infinity)
       .toBeLessThan(first.y);
+    await expect(editor.locator("[data-lifted]")).toContainText("Produce artwork");
+    expect(
+      await frames.evaluate((ys, { start, end }) => ys.some((y) => y > start + 3 && y < end - 3), {
+        start: first.y,
+        end: second.y,
+      }),
+    ).toBe(true);
     await expect(editor.locator(".step-task .stepSummary strong")).toHaveText([
       "Produce artwork",
       "Approve artwork",
@@ -582,6 +598,27 @@ test("field defaults, task settings, signed offsets and drag order survive publi
       "Approve artwork",
       "Produce artwork",
     ]);
+    // Drag from the summary itself and release before the slide finishes.
+    const quickMove = async (from: string, to: string) => {
+      const a = await summary(from).boundingBox();
+      const b = await summary(to).boundingBox();
+      if (!a || !b) throw Error("Missing summary");
+      await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+      await page.mouse.up();
+      await expect(editor.locator(".step-task .stepSummary strong")).toHaveText([from, to]);
+      await expect(summary(from)).toHaveAttribute("aria-expanded", "false");
+      await editor
+        .locator(".nestedTasks")
+        .evaluate((el) =>
+          Promise.allSettled(
+            el.getAnimations({ subtree: true }).map((animation) => animation.finished),
+          ),
+        );
+    };
+    await quickMove("Produce artwork", "Approve artwork");
+    await quickMove("Approve artwork", "Produce artwork");
     await editor.getByText("Add event task").click();
     await summary("Approve artwork").click();
     const approve = editor

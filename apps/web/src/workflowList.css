@@ -527,24 +527,38 @@ fieldset.assignees {
   bottom: 0;
 }
 
-/* Preview offsets are removed in the same render as the final reorder. */
-.stepCard[data-shifting] {
-  /* The stationary grid owns the drop while the cards move under the pointer. */
-  pointer-events: none;
-  translate: 0 var(--preview-y);
-  z-index: 1;
+.stepGrip {
+  touch-action: none;
 }
-.stepCard[data-placeholder] {
-  border: 1px dashed var(--blue);
-  background: #eeecff;
-  opacity: 0.48;
-  z-index: 0;
+.stepGrip,
+.stepGrip + .stepSummary {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.workflowSteps[data-dragging],
+.workflowSteps[data-dragging] * {
+  cursor: grabbing;
+  user-select: none;
+}
+.stepCard[data-shifting] {
+  translate: 0 var(--preview-y, 0px);
+}
+.stepCard[data-lifted] {
+  pointer-events: none;
+  translate: 0 var(--lift-y);
+  z-index: 5;
+  box-shadow:
+    0 12px 28px #20205230,
+    0 0 0 2px var(--blue);
+  opacity: 0.94;
+}
+.stepCard[data-lifted]::before {
+  display: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .stepCard[data-shifting] {
-    transition:
-      translate 210ms cubic-bezier(0.2, 0.8, 0.25, 1),
-      opacity 120ms;
+    transition: translate 260ms cubic-bezier(0.22, 0.7, 0.28, 1);
   }
 }
 

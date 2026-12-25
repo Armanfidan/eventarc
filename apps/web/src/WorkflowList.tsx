@@ -435,44 +435,22 @@ export function WorkflowCards({
   move,
 }: CardProps) {
   const prefix = useId();
-  const drag = useRef<number | null>(null);
-  const preview = useRef<ReturnType<typeof reorderPreview> | null>(null);
+  const cancel = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancel.current?.(), []);
   const [dragPhase, setDragPhase] = useState<NodeSpec["gate"]>();
   const [over, highlight] = useState<number | null>(null);
-  const finish = () => {
-    preview.current?.clear();
-    preview.current = null;
-    drag.current = null;
-    setDragPhase(undefined);
-    highlight(null);
-  };
-  function previewMove(e: React.DragEvent, drop = false) {
-    const from = drag.current;
-    if (!move || from === null || !preview.current) return;
-    const destination = (e.target as Element).closest(".workflowStage")
-      ? undefined
-      : preview.current.at(e.clientX, e.clientY);
-    if (destination === undefined) {
-      preview.current.clear();
-      return;
-    }
-    e.preventDefault();
-    e.stopPropagation();
-    if (over !== null) highlight(null);
-    if (drop) {
-      finish();
-      if (from !== destination) move(from, destination, false);
-    }
-  }
   function card(i: number) {
     const n = steps[i];
-    function startDrag(e: React.DragEvent) {
-      drag.current = i;
-      const element = e.currentTarget.closest<HTMLElement>(".stepCard");
-      if (element) preview.current = reorderPreview(element, steps, i);
-      if (n.parent === null) setDragPhase(n.gate);
-      e.dataTransfer.effectAllowed = "move";
-      e.dataTransfer.setData("text/plain", String(i));
+    function startDrag(e: React.PointerEvent<HTMLButtonElement>) {
+      if (!move || !e.isPrimary || e.button !== 0) return;
+      if (e.pointerType === "touch" && !e.currentTarget.matches(".stepGrip")) return;
+      cancel.current?.();
+      cancel.current = reorderPreview(e.nativeEvent, e.currentTarget, steps, i, {
+        phase: setDragPhase,
+        highlight,
+        move,
+        place,
+      });
     }
     const Icon = n.kind === "milestone" ? Flag : n.kind === "checkpoint" ? Diamond : SquareCheck;
     const open = expanded.includes(i);
@@ -483,36 +461,14 @@ export function WorkflowCards({
         data-step={i}
         aria-label={n.title || n.kind}
         className={`stepCard step-${n.kind}${over === i ? " dropTarget" : ""}`}
-        onDragOver={(e) => {
-          if (!move || drag.current === null) return;
-          if (n.parent !== null && steps[drag.current].parent === null) return;
-          e.stopPropagation();
-          e.preventDefault();
-          highlight(i);
-        }}
-        onDrop={(e) => {
-          if (!move || drag.current === null) return;
-          if (n.parent !== null && steps[drag.current].parent === null) return;
-          e.preventDefault();
-          e.stopPropagation();
-          const from = drag.current;
-          finish();
-          move(
-            from,
-            i,
-            steps[from].kind === "task" && steps[from].parent !== null && n.kind !== "task",
-          );
-        }}
       >
         {move && (
           <button
             type="button"
-            draggable
             className="stepGrip"
             aria-label={`Move ${n.title || n.kind}`}
             title="Drag to reorder or use the up and down arrow keys"
-            onDragStart={startDrag}
-            onDragEnd={finish}
+            onPointerDown={startDrag}
             onKeyDown={(e) => {
               if (!["ArrowUp", "ArrowDown"].includes(e.key)) return;
               e.preventDefault();
@@ -539,9 +495,7 @@ export function WorkflowCards({
           aria-expanded={open}
           aria-controls={open ? `${prefix}-settings-${i}` : undefined}
           className="stepSummary"
-          draggable={!!move}
-          onDragStart={move ? startDrag : undefined}
-          onDragEnd={finish}
+          onPointerDown={move ? startDrag : undefined}
           onClick={() => setExpanded(open ? expanded.filter((j) => j !== i) : [...expanded, i])}
         >
           <span className="stepSymbol">
@@ -603,17 +557,8 @@ export function WorkflowCards({
         aria-label={title}
         data-boundary={!target && active ? gate : undefined}
         className={`workflowStage${active ? " stageTarget" : ""}${active && over === marker ? " dropTarget" : ""}`}
-        onDragOver={(e) => {
-          if (!active) return;
-          e.preventDefault();
-          highlight(marker);
-        }}
-        onDrop={(e) => {
-          if (!active || drag.current === null) return;
-          e.preventDefault();
-          place(drag.current, gate);
-          finish();
-        }}
+        data-gate={active ? gate : undefined}
+        data-marker={marker}
       >
         <Flag size={15} />
         <span>Stage</span>
@@ -624,12 +569,7 @@ export function WorkflowCards({
   }
   return (
     <>
-      <div
-        className="workflowSteps"
-        onDragEnterCapture={(e) => previewMove(e)}
-        onDragOverCapture={(e) => previewMove(e)}
-        onDropCapture={(e) => previewMove(e, true)}
-      >
+      <div className="workflowSteps">
         {stage("Start", "delivery")}
         {roots.filter((i) => steps[i].gate !== "closure").map(card)}
         {stage("Event Complete")}
