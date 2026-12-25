@@ -1,0 +1,5 @@
+{
+  "name": "@eventarc/db",
+  "private": true,
+  "type": "module"
+}

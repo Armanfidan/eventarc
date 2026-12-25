@@ -1,0 +1,5 @@
+{
+  "name": "@eventarc/api",
+  "private": true,
+  "type": "module"
+}

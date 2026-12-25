@@ -1,0 +1,25 @@
+name: eventarc
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: eventarc
+      POSTGRES_PASSWORD: eventarc_local
+      POSTGRES_DB: eventarc_dev
+    ports: ["127.0.0.1:55432:5432"]
+    volumes: ["eventarc_pg:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eventarc -d eventarc_dev"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  mail:
+    image: axllent/mailpit:v1.27.8
+    ports: ["127.0.0.1:58025:8025", "127.0.0.1:51025:1025"]
+  identity:
+    image: quay.io/keycloak/keycloak:26.4.7
+    command: ["start-dev", "--import-realm"]
+    volumes: ["./infra/realm.json:/opt/keycloak/data/import/realm.json:ro"]
+    ports: ["127.0.0.1:58080:8080"]
+volumes:
+  eventarc_pg:
