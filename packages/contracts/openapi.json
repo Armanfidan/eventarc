@@ -373,6 +373,16 @@
                       "reopen"
                     ]
                   },
+                  "completionFields": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "maxLength": 100,
+                      "pattern": "\\S"
+                    },
+                    "maxItems": 80,
+                    "uniqueItems": true
+                  },
                   "subtasks": {
                     "type": "array",
                     "maxItems": 100,
@@ -687,6 +697,16 @@
                           "type": "string",
                           "maxLength": 100,
                           "pattern": "\\S"
+                        },
+                        "completionFields": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "maxLength": 100,
+                            "pattern": "\\S"
+                          },
+                          "maxItems": 80,
+                          "uniqueItems": true
                         },
                         "subtasks": {
                           "type": "array",

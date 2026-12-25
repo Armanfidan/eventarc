@@ -573,3 +573,29 @@ fieldset.assignees {
   font-weight: 600;
   color: #555d77;
 }
+
+.completionFields,
+.drawer .completionValues {
+  margin-block: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8f9ff;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.completionFields summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.completionFields p,
+.drawer .completionValues p {
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.completionFields .choice small {
+  margin-left: auto;
+  color: var(--muted);
+}

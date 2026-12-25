@@ -21,6 +21,7 @@ export type Field = {
 };
 export type Subtask = { title: string; done: boolean };
 export type Step = {
+  completionFields?: string[];
   subtasks?: Subtask[];
   description?: string;
   extraRoles?: string[];
@@ -114,6 +115,8 @@ export function validate(steps: Step[]) {
   const edges = execution(nodes);
   for (const [i, n] of nodes.entries()) {
     if (n.subtasks?.length && n.kind !== "task") throw Error("Only tasks can have subtasks");
+    if (n.completionFields?.length && (n.kind !== "task" || n.mode === "automatic"))
+      throw Error("Only manual or approval tasks can collect event fields");
     const parent = n.parent === null ? null : nodes[n.parent]?.kind;
     if (
       n.kind === "checkpoint"
@@ -211,6 +214,11 @@ export function eventFields(fields: Field[]) {
   ];
 }
 export const customFields = (fields: Field[]) => fields.filter((f) => !standard(f.key));
+export function completionFields(fields: Field[], keys: string[] = []) {
+  const selected = customFields(fields).filter((f) => keys.includes(f.key));
+  if (selected.length !== keys.length) throw Error("Choose existing custom event fields");
+  return selected.map((f) => ({ ...f, required: true }));
+}
 export function checkFields(fields: Field[], values?: Record<string, unknown>) {
   const keys = new Set(fields.map((f) => f.key));
   if (keys.size !== fields.length || Object.keys(values ?? {}).some((k) => !keys.has(k)))
@@ -267,6 +275,7 @@ export function checkFields(fields: Field[], values?: Record<string, unknown>) {
 }
 
 export type Work = NodeSpec & {
+  proposedFields?: Record<string, unknown>;
   legacyOwner?: string;
   direct: string | null;
   directlyAssigned?: boolean;

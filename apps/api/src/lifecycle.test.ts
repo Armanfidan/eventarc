@@ -42,6 +42,7 @@ test("concurrent graph edits, schedule preview, reopening, approval and separate
         gate: "closure",
         offset: 7,
         mode: "approval",
+        completionFields: ["ffees"],
         approver: role,
       },
       {
@@ -59,7 +60,10 @@ test("concurrent graph edits, schedule preview, reopening, approval and separate
         base: null,
         name: "Test",
         steps,
-        fields: [{ key: "fc", type: "number", label: "Capacity", required: true, options: [] }],
+        fields: [
+          { key: "fc", type: "number", label: "Capacity", required: true, options: [] },
+          { key: "ffees", type: "currency", label: "Fees", required: false, options: [] },
+        ],
       })
     ).json().id;
     await post("workflow/status", { action: "publish", id: version });
@@ -114,9 +118,15 @@ test("concurrent graph edits, schedule preview, reopening, approval and separate
     await act("complete", 3);
     await act("deliver");
     await act("close", undefined, 409);
-    await act("complete", 4);
-    expect((await read()).nodes[4].pending).toBe(true);
-    await act("approve", 4);
+    await act("complete", 4, 200, { revision: (await read()).revision, custom: { ffees: 35 } });
+    const pending = await read();
+    expect(pending.nodes[4].proposedFields).toEqual({ ffees: 35 });
+    expect(pending.custom).toEqual({ fc: 100 });
+    await act("reject", 4);
+    expect((await read()).nodes[4].proposedFields).toBeUndefined();
+    await act("complete", 4, 200, { revision: (await read()).revision, custom: { ffees: 0 } });
+    await act("approve", 4, 200, { revision: (await read()).revision, custom: { ffees: 99 } });
+    expect((await read()).custom).toEqual({ fc: 100, ffees: 0 });
     await act("close");
     expect((await read()).state).toBe("closed");
     expect(

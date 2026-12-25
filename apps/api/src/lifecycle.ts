@@ -8,6 +8,7 @@ import { type Brief, listEvents } from "../../../packages/db/src/demo";
 import { progress } from "../../../packages/workflow/src/calendar";
 import {
   checkFields,
+  completionFields,
   customFields,
   deriveAssignments,
   normalize,
@@ -27,7 +28,7 @@ import {
 import { admin, fail } from "./auth";
 import { imageInput, saveCover } from "./profile";
 import { transaction } from "./team";
-import { checkAssignees, record } from "./workflow";
+import { checkAssignees, fieldKeys, record } from "./workflow";
 
 function checked<T>(fn: () => T): T {
   try {
@@ -298,6 +299,7 @@ export async function workspace(db: Database, req: FastifyRequest) {
   });
 }
 type Command = {
+  completionFields?: string[];
   subtasks?: Subtask[];
   event: string;
   action: string;
@@ -371,7 +373,7 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
     const track = (action: string, id?: string) => record(c, req, event, action, id);
     const setDone = async (n: Work) => {
       await c.query(
-        "update work_items set completed_at=now(),completed_by=$4,review=false,pending=false where org=$1 and event=$2 and id=$3",
+        "update work_items set completed_at=now(),completed_by=$4,review=false,pending=false,spec=spec-'proposedFields' where org=$1 and event=$2 and id=$3",
         [...args, n.id, actor],
       );
       await track(n.review ? "revalidated" : `${n.kind}.completed.v1`, n.id);
@@ -435,10 +437,15 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
       if (action === "add") {
         if (!cmd.title?.trim() || !cmd.due || nodes.length >= 200)
           fail(400, "Provide a task and deadline. Events support up to 200 items.");
+        if (cmd.completionFields?.length) {
+          admin(req);
+          checked(() => completionFields(life.fields, cmd.completionFields));
+        }
         id = randomUUID();
         const spec = {
           title: cmd.title.trim(),
           description: cmd.description ?? "",
+          completionFields: cmd.completionFields,
           subtasks: freshSubtasks(cmd.subtasks),
           role,
           kind: "task" as const,
@@ -643,7 +650,7 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
             nodes[j].id,
           ]);
         await c.query(
-          "update work_items set spec=jsonb_set(spec,'{needs}',$4::jsonb),pending=false where org=$1 and event=$2 and id=$3",
+          "update work_items set spec=jsonb_set(spec-'proposedFields','{needs}',$4::jsonb),pending=false where org=$1 and event=$2 and id=$3",
           [...args, item, JSON.stringify(n.needs)],
         );
         await track("dependencies.changed", item);
@@ -651,7 +658,7 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
         if (!n.mine) admin(req);
         if (!n.completedAt || n.mode === "automatic") fail(409, "Reopen the underlying work");
         await c.query(
-          "update work_items set completed_at=null,completed_by=null,review=false,pending=false where org=$1 and event=$2 and id=$3",
+          "update work_items set completed_at=null,completed_by=null,review=false,pending=false,spec=spec-'proposedFields' where org=$1 and event=$2 and id=$3",
           [...args, item],
         );
         n.completedAt = null;
@@ -663,8 +670,39 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
         } else if (!n.mine || n.mode === "automatic") fail(403, "Assignment required");
         if (n.done) return { ok: true };
         if (n.blocked) fail(409, "Complete prerequisites first");
+        if (n.pending && action === "complete") return { ok: true };
+        if (n.completionFields?.length && action !== "reject") {
+          if (cmd.revision === undefined) fail(400, "Revision required");
+          const fields = checked(() => completionFields(life.fields, n.completionFields));
+          const submitted = (action === "approve" ? n.proposedFields : cmd.custom) ?? {};
+          // Validate only the configured keys. Assignees cannot edit other event details.
+          checked(() => checkFields(fields, submitted));
+          if (action === "complete" && n.mode === "approval") {
+            await c.query(
+              "update work_items set spec=jsonb_set(spec,'{proposedFields}',$4::jsonb) where org=$1 and event=$2 and id=$3",
+              [...args, item, submitted],
+            );
+          } else {
+            await c.query(
+              "update event_versions set custom=custom || $3::jsonb where org=$1 and event=$2",
+              [...args, submitted],
+            );
+            await record(
+              c,
+              req,
+              event,
+              "details.updated",
+              item,
+              fields.map((f) => f.label).join(", "),
+            );
+          }
+        }
         if (action === "reject" || (action === "complete" && n.mode === "approval")) {
-          if (n.pending && action === "complete") return { ok: true };
+          if (action === "reject" && n.proposedFields)
+            await c.query(
+              "update work_items set spec=spec-'proposedFields' where org=$1 and event=$2 and id=$3",
+              [...args, item],
+            );
           await c.query("update work_items set pending=$4 where org=$1 and event=$2 and id=$3", [
             ...args,
             item,
@@ -685,7 +723,7 @@ export function command(db: Database, req: FastifyRequest, cmd: Command) {
         if ((n.completedAt && !n.review) || n.pending) {
           n.review = !!n.completedAt;
           await c.query(
-            "update work_items set review=$4,pending=false where org=$1 and event=$2 and id=$3",
+            "update work_items set review=$4,pending=false,spec=spec-'proposedFields' where org=$1 and event=$2 and id=$3",
             [...args, n.id, n.review],
           );
           await track("review.required", n.id);
@@ -735,6 +773,7 @@ export function registerLifecycle(app: FastifyInstance, db: Database) {
           "reopen",
         ],
       },
+      completionFields: fieldKeys,
       subtasks: subtaskList,
       role: uuid,
       extraRoles: { type: "array", items: uuid, uniqueItems: true, maxItems: 100 },

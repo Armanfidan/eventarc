@@ -490,6 +490,7 @@ export interface paths {
                         revision?: number;
                         /** @enum {string} */
                         action: "add" | "subtasks" | "assign" | "handover" | "claim" | "release" | "comment" | "ping" | "details" | "deliver" | "close" | "cancel" | "reschedule" | "dependencies" | "complete" | "approve" | "reject" | "reopen";
+                        completionFields?: string[];
                         subtasks?: {
                             title: string;
                             done: boolean;
@@ -713,6 +714,7 @@ export interface paths {
                         base: string | null;
                         steps: {
                             title: string;
+                            completionFields?: string[];
                             subtasks?: {
                                 title: string;
                                 done: boolean;

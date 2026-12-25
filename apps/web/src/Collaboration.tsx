@@ -1,3 +1,4 @@
+import { CompletionFieldPicker } from "./CompletionFields";
 import { SubtaskFields } from "./Subtasks";
 import { EventPrerequisites } from "./PrerequisiteTree";
 import { useQuery } from "@tanstack/react-query";
@@ -70,6 +71,7 @@ export function TeamControls({
   admin,
   deadline,
 }: { admin: boolean; deadline: string } & Props) {
+  const [completionFields, setCompletionFields] = useState<string[]>([]);
   const [subtasks, setSubtasks] = useState<Step["subtasks"]>([]);
   const [parent, setParent] = useState<number | null>(null);
   const [assignment, change] = useState<Partial<Step>>({});
@@ -121,6 +123,7 @@ export function TeamControls({
           run("add", {
             title: data.get("title"),
             subtasks,
+            completionFields,
             description: data.get("description"),
             due,
             direct,
@@ -150,6 +153,13 @@ export function TeamControls({
             <textarea name="description" maxLength={4000} />
           </label>
           <SubtaskFields items={subtasks} change={setSubtasks} />
+          {admin && (
+            <CompletionFieldPicker
+              fields={life.fields}
+              selected={completionFields}
+              change={setCompletionFields}
+            />
+          )}
           <label>
             Deadline · {life.zone}
             <input name="due" type="datetime-local" defaultValue={deadline} required />

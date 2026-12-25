@@ -1,3 +1,4 @@
+import { Fields, values } from "./Blueprints";
 import { Subtasks } from "./Subtasks";
 import { EventPrerequisites } from "./PrerequisiteTree";
 import { Temporal } from "@js-temporal/polyfill";
@@ -19,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   eventFields,
+  completionFields,
   type Life,
   local,
   move,
@@ -58,6 +60,17 @@ const fmt = (iso: string, zone: string, time = false) =>
   });
 const input = (iso: string, zone: string) =>
   Temporal.Instant.from(iso).toZonedDateTimeISO(zone).toPlainDateTime().toString().slice(0, 16);
+function fieldValue(type: string, value: unknown) {
+  if (Array.isArray(value)) return value.join(", ") || "—";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (type === "url" && typeof value === "string" && /^https?:\/\//i.test(value))
+    return (
+      <a href={value} target="_blank" rel="noreferrer">
+        {value}
+      </a>
+    );
+  return String(value ?? "") || "—";
+}
 function Badge({ n }: { n: Work }) {
   return <span className={`badge ${status(n).split(" ")[0]}`}>{status(n)}</span>;
 }
@@ -265,14 +278,18 @@ export function EventPage({
   const warnings = [overdue && `${overdue} overdue`, unstaffed && `${unstaffed} unstaffed`]
     .filter(Boolean)
     .join(" · ");
-  const can = (n: Work) =>
+  const eligible = (n: Work) =>
     active &&
-    !busy &&
     !n.blocked &&
     !n.done &&
     n.mode !== "automatic" &&
     (n.pending ? n.canApprove : n.mine);
-  const complete = (n: Work) => run(n.pending ? "approve" : "complete", { item: n.id });
+  const can = (n: Work) => !busy && eligible(n);
+  const outputs = completionFields(life.fields, focus?.completionFields);
+  const complete = (n: Work) => {
+    if (n.completionFields?.length && n !== focus) return pick(n.id);
+    run(n.pending ? "approve" : "complete", { item: n.id });
+  };
   useEffect(() => {
     function handleEscape(e: KeyboardEvent) {
       if (
@@ -616,13 +633,7 @@ export function EventPage({
                       <div key={f.key}>
                         <dt>{f.label}</dt>
                         <dd className={f.type === "long text" ? "stepDescription" : undefined}>
-                          {Array.isArray(value)
-                            ? value.join(", ") || "—"
-                            : typeof value === "boolean"
-                              ? value
-                                ? "Yes"
-                                : "No"
-                              : String(value ?? "") || "—"}
+                          {fieldValue(f.type, value)}
                         </dd>
                       </div>
                     );
@@ -772,7 +783,53 @@ export function EventPage({
                   Completed by {focus.completedBy} · {fmt(focus.completedAt ?? "", zone, true)}
                 </p>
               )}
-              {can(focus) && (
+              {!!outputs.length &&
+                (eligible(focus) && !focus.pending ? (
+                  <form
+                    className="completionValues"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      run("complete", {
+                        item: focus.id,
+                        custom: values(outputs, new FormData(e.currentTarget)),
+                      });
+                    }}
+                  >
+                    <strong>Update event fields</strong>
+                    <p>
+                      {focus.mode === "approval"
+                        ? "These values will be saved to the event after approval."
+                        : "Completing this task saves these values to the event."}
+                    </p>
+                    <Fields fields={outputs} initial={life.custom} />
+                    <button type="submit" className="primary" disabled={props.busy}>
+                      {focus.mode === "approval"
+                        ? "Request approval"
+                        : focus.review
+                          ? "Revalidate"
+                          : "Complete task"}
+                    </button>
+                  </form>
+                ) : (
+                  <section className="completionValues">
+                    <strong>
+                      {focus.pending
+                        ? "Proposed event updates"
+                        : focus.done
+                          ? "Event fields"
+                          : "Required on completion"}
+                    </strong>
+                    {outputs.map((f) => {
+                      const value = (focus.pending ? focus.proposedFields : life.custom)?.[f.key];
+                      return (
+                        <p key={f.key}>
+                          {f.label} · {fieldValue(f.type, value)}
+                        </p>
+                      );
+                    })}
+                  </section>
+                ))}
+              {can(focus) && (!outputs.length || focus.pending) && (
                 <button className="primary" type="button" onClick={() => complete(focus)}>
                   {focus.pending
                     ? "Approve"

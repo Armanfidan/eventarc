@@ -5,6 +5,7 @@ import type { PoolClient } from "pg";
 import type { Database } from "../../../packages/db/src";
 import {
   checkFields,
+  completionFields,
   deriveAssignments,
   normalize,
   eventFields,
@@ -30,9 +31,11 @@ function object(properties: Record<string, unknown>) {
   };
 }
 const idx = { type: "integer", minimum: 0, maximum: 199 };
+export const fieldKeys = { type: "array", items: label, maxItems: 80, uniqueItems: true };
 const step = {
   ...object({
     title: label,
+    completionFields: fieldKeys,
     subtasks: subtaskList,
     description: { type: "string", maxLength: 4000 },
     extraRoles: { type: "array", items: uuid, uniqueItems: true, maxItems: 100 },
@@ -131,6 +134,7 @@ export function workflow(app: FastifyInstance, db: Database) {
         try {
           nodes = validate(steps.map((s) => ({ ...s, subtasks: freshSubtasks(s.subtasks) })));
           checkFields(req.body.fields ?? []);
+          for (const n of nodes) completionFields(req.body.fields ?? [], n.completionFields);
         } catch (err) {
           return fail(400, (err as Error).message);
         }

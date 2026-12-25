@@ -65,10 +65,14 @@ test("blueprint assignments resolve live membership once, without an implicit cr
     const data = {
       name: "Launch",
       base: null,
-      fields: standardFields.filter((f) => f.key !== "venue"),
+      fields: [
+        ...standardFields.filter((f) => f.key !== "venue"),
+        { key: "fticket", type: "url", label: "Ticket link", required: false, options: [] },
+        { key: "fnotes", type: "text", label: "Notes", required: false, options: [] },
+      ],
       steps: [
         { title: "Ready", offset: 0, role: null, description: "Before doors" },
-        { ...job, parent: 3 },
+        { ...job, parent: 3, completionFields: ["fticket"] },
         { title: "Unclaimed", offset: 0, role: null },
         {
           title: "Check",
@@ -83,6 +87,12 @@ test("blueprint assignments resolve live membership once, without an implicit cr
     await api(
       "workflow/blueprints",
       { ...data, steps: [data.steps[0], { ...job, members: [randomUUID()] }] },
+      0,
+      400,
+    );
+    await api(
+      "workflow/blueprints",
+      { ...data, steps: [data.steps[0], { ...job, completionFields: ["name"] }] },
       0,
       400,
     );
@@ -167,6 +177,27 @@ test("blueprint assignments resolve live membership once, without an implicit cr
     await api("team/members", { actor: c, permission: "member", roles: [] });
     expect((await life(3)).nodes[1].mine).toBe(false);
     expect((await api("workflow/inbox", undefined, 3)).messages).toHaveLength(0);
+    const finish = {
+      action: "complete",
+      event,
+      item: update.item,
+      revision: (await life(1)).revision,
+    };
+    const custom = { fticket: "https://example.test/tickets" };
+    await api("workflow/action", finish, 1, 400);
+    await api("workflow/action", { ...finish, custom: { fticket: "invalid" } }, 1, 400);
+    await api(
+      "workflow/action",
+      { ...finish, custom: { ...custom, fnotes: "unexpected" } },
+      1,
+      400,
+    );
+    await api("workflow/action", { ...finish, custom }, 2, 403);
+    expect((await life(1)).nodes[1].done).toBe(false);
+    await api("workflow/action", { ...finish, custom }, 1);
+    const completed = await life(0);
+    expect(completed.nodes[1].done).toBe(true);
+    expect(completed.custom).toEqual(custom);
   } finally {
     await app.close();
     await pool.query("delete from organisations where id=$1", [org]);

@@ -1,3 +1,4 @@
+import { CompletionFieldPicker } from "./CompletionFields";
 import { SubtaskFields } from "./Subtasks";
 import {
   CalendarDays,
@@ -13,7 +14,12 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { moveStep, placeStep, ready, reparentStep } from "../../../packages/workflow/src/editor";
-import { type NodeSpec, normalize, type Step } from "../../../packages/workflow/src/plan";
+import {
+  type Field,
+  type NodeSpec,
+  normalize,
+  type Step,
+} from "../../../packages/workflow/src/plan";
 import { Assignees, assignees } from "./Assignees";
 import { PrerequisiteTree } from "./PrerequisiteTree";
 import { IntegerInput } from "./IntegerInput";
@@ -21,6 +27,7 @@ import { reorderPreview } from "./reorderPreview";
 import "./workflowList.css";
 
 type ListProps = {
+  fields: Field[];
   steps: NodeSpec[];
   members: { id: string; name: string }[];
   roles: { id: string; name: string }[];
@@ -151,6 +158,7 @@ function Prerequisites({
 }
 
 export function WorkflowList({
+  fields,
   steps,
   roles,
   members,
@@ -334,11 +342,18 @@ export function WorkflowList({
               onChange={(e) => patch({ mode: e.target.value as Step["mode"] })}
             >
               <option>manual</option>
-              <option>automatic</option>
+              <option disabled={!!n.completionFields?.length}>automatic</option>
               <option>approval</option>
             </select>
           </label>
         </div>
+        {n.kind === "task" && n.mode !== "automatic" && (
+          <CompletionFieldPicker
+            fields={fields}
+            selected={n.completionFields}
+            change={(completionFields) => patch({ completionFields })}
+          />
+        )}
         {n.mode === "approval" && (
           <label>
             Approver

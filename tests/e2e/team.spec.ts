@@ -114,9 +114,15 @@ test("organisation access and shared workflow across two sessions", async ({
     const editor = page.getByRole("dialog", { name: "Blueprint editor" });
     await expect(editor.locator(".step-milestone .step-task")).toHaveCount(2);
     await page.screenshot({ path: testInfo.outputPath("workflow-list.png") });
+    await editor.getByText("+ Add field").click();
+    const ticket = editor.locator(".fieldRow[open]");
+    await ticket.getByLabel("Field label").fill("Ticket link");
+    await ticket.locator("select").first().selectOption("url");
     for (const summary of await editor.locator(".step-task > .stepSummary").all()) {
       await summary.click();
       if ((await summary.textContent())?.includes("Produce artwork")) {
+        await editor.locator(".completionFields summary").click();
+        await editor.getByRole("checkbox", { name: /Ticket link/ }).check();
         await editor.getByRole("button", { name: "Add subtask" }).click();
         await editor.getByLabel("Subtask 1", { exact: true }).fill("Check logo");
       }
@@ -188,6 +194,7 @@ test("organisation access and shared workflow across two sessions", async ({
     await expect(logo).toBeChecked();
     await trigger.click();
     await expect(popup).toBeVisible();
+    await expect(popup.getByLabel(/Ticket link/)).toBeVisible();
     await popup.getByLabel("New subtask").fill("Export print file");
     await popup.getByRole("button", { name: "Add subtask" }).click();
     await expect(popup.getByText("1 of 2 done")).toBeVisible();
@@ -238,9 +245,15 @@ test("organisation access and shared workflow across two sessions", async ({
     await drawer.getByRole("button", { name: "Remove Export PDF" }).click();
     await expect(drawer.getByText("1 of 1 done")).toBeVisible();
     await sam.getByText("Complete task", { exact: true }).click();
+    await expect(drawer.getByLabel(/Ticket link/)).toBeFocused();
+    await drawer.getByLabel(/Ticket link/).fill("https://example.test/tickets");
+    await sam.getByText("Complete task", { exact: true }).click();
     await expect(page.getByText("1 of 2 required tasks complete")).toBeVisible({ timeout: 8000 });
     await page.getByRole("button", { name: "Approve artwork", exact: true }).click();
     await expect(sam.getByText("2 of 2 required tasks complete")).toBeAttached({ timeout: 8000 });
+    await sam.getByRole("button", { name: "Details", exact: true }).click();
+    await expect(sam.getByText("https://example.test/tickets")).toBeVisible();
+    await sam.getByRole("button", { name: "Overview", exact: true }).click();
     await sam.getByRole("button", { name: "Add task" }).click();
     await sam.getByLabel("Task title").fill("Check lighting rig");
     await sam.getByRole("dialog").getByRole("button", { name: "Add subtask", exact: true }).click();

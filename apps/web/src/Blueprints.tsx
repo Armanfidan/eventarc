@@ -226,6 +226,17 @@ function BlueprintWorkflow({
                     : "Manual"}
               </dd>
             </div>
+            {!!n.completionFields?.length && (
+              <div>
+                <dt>Event fields required on completion</dt>
+                <dd>
+                  {plan.fields
+                    .filter((f) => n.completionFields?.includes(f.key))
+                    .map((f) => f.label)
+                    .join(", ")}
+                </dd>
+              </div>
+            )}
             {!!n.subtasks?.length && (
               <div className="stepDescription">
                 <dt>Subtasks</dt>
@@ -674,7 +685,21 @@ function Editor({
                     <button
                       className="danger"
                       type="button"
-                      onClick={() => setFields(fields.filter((a) => a !== f))}
+                      onClick={() => {
+                        setFields(fields.filter((a) => a !== f));
+                        setSteps(
+                          steps.map((n) =>
+                            n.completionFields?.includes(f.key)
+                              ? {
+                                  ...n,
+                                  completionFields: n.completionFields.filter(
+                                    (key) => key !== f.key,
+                                  ),
+                                }
+                              : n,
+                          ),
+                        );
+                      }}
                     >
                       Remove field
                     </button>
@@ -731,6 +756,7 @@ function Editor({
         )}
 
         <WorkflowList
+          fields={fields}
           steps={steps}
           setSteps={setSteps}
           roles={roles}
