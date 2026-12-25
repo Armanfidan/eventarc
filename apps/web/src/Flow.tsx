@@ -11,7 +11,7 @@ import {
 } from "@xyflow/react";
 import { reducedMotion, useTabSlide } from "./motion";
 import "@xyflow/react/dist/style.css";
-import { ChevronRight, Layers, List, Map as MapIcon, Minus, Plus } from "lucide-react";
+import { ChevronRight, Layers, List, Map as MapIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { type Relation, trace, type Vertex } from "../../../packages/workflow/src/graph";
 import { prerequisiteOption } from "./prerequisiteOption";
@@ -34,13 +34,12 @@ const labels: Record<Exclude<Relation, "completion">, string> = {
 type CardData = {
   n: Vertex;
   count: number;
-  toggle?: () => void;
   choose: () => void;
   editing: boolean;
   date: string;
 };
 function Card({ data }: { data: CardData }) {
-  const { n, count, choose, toggle, editing, date } = data;
+  const { n, count, choose, editing, date } = data;
   return (
     <>
       <Handle position={Position.Top} type="target" isConnectable={editing && n.editable} />
@@ -61,16 +60,6 @@ function Card({ data }: { data: CardData }) {
         </small>
         <b>{n.flags.filter((flag) => flag !== "Stage").join(" · ")}</b>
       </button>
-      {toggle && (
-        <button
-          type="button"
-          className="fold"
-          onClick={toggle}
-          aria-label={(count ? "Expand " : "Collapse ") + n.title}
-        >
-          {count ? <Plus /> : <Minus />}
-        </button>
-      )}
       <Handle
         position={Position.Bottom}
         type="source"
@@ -84,7 +73,6 @@ function Band({ data }: { data: { label: string } }) {
 }
 const types = { card: Card, band: Band };
 const modes = ["Milestones", "Full workflow", "Role lanes", "List"];
-const empty = new Set<string>();
 const format = (n: Vertex, zone?: string) =>
   n.due
     ? new Date(n.due).toLocaleDateString("en-GB", {
@@ -95,7 +83,6 @@ const format = (n: Vertex, zone?: string) =>
     : "";
 export default function Flow({ graph, pick, edit, zone, template }: GraphProps) {
   const [mode, setMode] = useState(0),
-    [expanded, expand] = useState(empty),
     [selected, select] = useState(""),
     [full, setFull] = useState(true);
   const [filter, setFilter] = useState(""),
@@ -116,13 +103,9 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       new Map(graph.edges.filter((e) => e.kind === "contains").map((e) => [e.target, e.source])),
     [graph],
   );
-  const groups = useMemo(
-    () => new Set(graph.edges.filter((e) => e.kind === "contains").map((e) => e.source)),
-    [graph],
-  );
   const { nodes, edges, totals } = useMemo(
-    () => visible(graph, expanded, mode !== 0, full, filter, search.trim(), relation, mode === 1),
-    [graph, expanded, mode, full, filter, search, relation],
+    () => visible(graph, mode !== 0, full, filter, search.trim(), relation, mode === 1),
+    [graph, mode, full, filter, search, relation],
   );
   const current = byId.get(selected);
   const links = useMemo(() => trace(graph, selected), [graph, selected]);
@@ -218,11 +201,6 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       setBusy(false);
     }
   }
-  function toggle(id: string) {
-    const next = new Set(expanded);
-    if (!next.delete(id)) next.add(id);
-    expand(next);
-  }
   const cards: Node[] = nodes.flatMap((n) => {
     const position = layout?.positions.get(n.id);
     if (!position) return [];
@@ -242,7 +220,6 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
       editing,
       date: format(n, zone),
       choose: () => choose(n.id),
-      toggle: mode === 0 && groups.has(n.id) && !search && !filter ? () => toggle(n.id) : undefined,
     };
     return [
       {
@@ -318,7 +295,6 @@ export default function Flow({ graph, pick, edit, zone, template }: GraphProps) 
               aria-pressed={mode === i}
               onClick={() => {
                 setMode(i);
-                expand(empty);
                 choose("");
               }}
             >

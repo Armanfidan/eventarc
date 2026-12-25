@@ -19,7 +19,6 @@ export type Layout = {
 
 export function visible(
   graph: Graph,
-  expanded: Set<string>,
   all: boolean,
   stage: boolean,
   filter: string,
@@ -32,7 +31,6 @@ export function visible(
   );
   const visible = new Map<string, string>();
   const totals = new Map<string, number>();
-  const matching = !!filter || !!search;
   for (const n of graph.nodes) {
     if (!stage && n.gate === "closure") continue;
     if (filter && !n.flags.includes(filter)) continue;
@@ -45,16 +43,17 @@ export function visible(
       }
     }
     let rep = n.id;
-    if (!all && !matching) {
+    if (!all) {
       let p = parent.get(rep);
       const visited = new Set<string>();
       while (p && !visited.has(p)) {
         visited.add(p);
-        if (!expanded.has(p)) rep = p;
+        rep = p;
         p = parent.get(p);
       }
     }
     visible.set(n.id, rep);
+    if (!all) visible.set(rep, rep);
     if (rep !== n.id) totals.set(rep, (totals.get(rep) ?? 0) + 1);
   }
   const nodes = graph.nodes.filter((n) => visible.get(n.id) === n.id);

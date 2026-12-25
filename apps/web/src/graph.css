@@ -165,15 +165,6 @@
 .anchor .flowNode b {
   color: #dcdffb;
 }
-.graphCanvas .fold {
-  position: absolute;
-  top: 5px;
-  right: 7px;
-  padding: 4px;
-  color: var(--blue);
-  background: #eeeefc;
-  border-radius: 7px;
-}
 .graphCanvas .flowNode:hover,
 .chosen .flowNode {
   outline: 3px solid #7465f5;

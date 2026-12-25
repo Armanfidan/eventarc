@@ -79,8 +79,11 @@ test("150 work items, cross-role dependencies and keyboard changes", async ({ pa
       await page.screenshot({ path: info.outputPath("picker.png") });
       await page.keyboard.press("Escape");
     }
-    await page.getByRole("button", { name: "Expand Work 0", exact: true }).click();
-    await expect(page.locator(".flowNode")).toHaveCount(27);
+    await expect(page.getByRole("button", { name: /^Expand Work/ })).toHaveCount(0);
+    await page.getByLabel("Search workflow").fill("Work 11");
+    await expect(page.locator(".flowNode[aria-label='Work 11']")).toHaveCount(0);
+    await expect(page.locator(".flowNode[aria-label='Work 10']")).toHaveCount(1);
+    await page.getByLabel("Search workflow").clear();
     await checkLifecycleLinks();
     const started = performance.now();
     await page.getByRole("button", { name: "Full workflow" }).click();

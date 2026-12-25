@@ -385,6 +385,19 @@ test("connected blueprint cards preserve checkpoints and multiple prerequisites"
       .click();
     await expect(overview.locator(".stepFacts").first()).toBeFocused();
     await expect(overview.locator("input,select")).toHaveCount(0);
+    await overview.getByRole("button", { name: "Automation" }).click();
+    const automation = page.getByRole("dialog", { name: "Blueprint automation" });
+    await expect(automation).toBeVisible();
+    await expect(overview).not.toHaveAttribute("data-morph", "hidden");
+    const closeTransform = await automation.evaluate((dialog) => {
+      dialog.querySelector<HTMLButtonElement>(".close")?.click();
+      const animation = dialog
+        .getAnimations()
+        .find((a) => a.effect instanceof KeyframeEffect && a.effect.target === dialog);
+      return (animation?.effect as KeyframeEffect)?.getKeyframes().at(-1)?.transform;
+    });
+    expect(closeTransform).toContain("scale(0.98");
+    await expect(automation).toHaveCount(0);
     await overview.getByText("Show lifecycle").click();
     await expect(overview.locator(".flowNode").first()).toBeVisible();
     await overview.getByText("Full workflow", { exact: true }).click();

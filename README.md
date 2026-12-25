@@ -84,7 +84,7 @@ The faint lines show grouping and sequence. Use **Prerequisites** to search for 
 
 ## Exploring the lifecycle
 
-Start in **Lifecycle → Milestones**. Use the plus and minus buttons to expand or collapse individual groups. **Full workflow** shows every item. **Role lanes** groups work by assignment. Drag the background to pan and use the zoom and fit controls to navigate. **List** supports the same inspection and dependency edits by keyboard.
+Start in **Lifecycle → Milestones**. Milestones stay collapsed, including when search matches a nested task. **Full workflow** shows every item. **Role lanes** groups work by assignment. Drag the background to pan and use the zoom and fit controls to navigate. **List** supports the same inspection and dependency edits by keyboard.
 
 Select an item to see its predecessors and downstream impact. **Open details** opens the existing task controls. In Workflow links, purple arrows indicate prerequisites and grey links indicate project stages. Use the relationship filter to isolate containment, deadlines or prerequisites. **Before event** hides after-event work. Deadlines are independent of execution order.
 
