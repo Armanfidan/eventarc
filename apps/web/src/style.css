@@ -464,7 +464,7 @@ dialog {
   max-height: 92dvh;
 }
 dialog::backdrop {
-  background: #16172c66;
+  background: rgb(22 23 44 / 8%);
   backdrop-filter: blur(8px);
 }
 .close {
