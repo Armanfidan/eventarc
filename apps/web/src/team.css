@@ -1,0 +1,141 @@
+.welcome,
+.columns article {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 26px;
+  overflow-wrap: anywhere;
+}
+.welcome {
+  margin: 13vh auto;
+  width: min(430px, 92%);
+}
+.welcome .brand {
+  color: var(--blue);
+  margin-bottom: 34px;
+}
+.welcome p,
+.team p {
+  margin: 16px 0;
+  color: var(--muted);
+}
+.welcome .primary,
+.team dialog button.primary {
+  justify-content: center;
+  text-decoration: none;
+  margin: 20px 0;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  align-items: start;
+  margin: 26px 0;
+}
+.team ul {
+  list-style: none;
+  padding: 0;
+}
+.team li {
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-top: 14px;
+}
+.team li ul {
+  border-left: 2px solid #dad6ff;
+  padding-left: 14px;
+}
+.team li div,
+.team button,
+.person,
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.person {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  flex-wrap: wrap;
+}
+.team small {
+  display: block;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.team small.vacant {
+  color: #9a570c;
+}
+.columns button {
+  color: var(--blue);
+  font-weight: 550;
+  margin-left: auto;
+}
+.team select {
+  display: block;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  width: 100%;
+  padding: 10px;
+  margin-top: 8px;
+}
+.choice input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--blue);
+}
+.danger {
+  color: #ae3744;
+  font-size: 12px;
+}
+@media (max-width: 900px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .profile {
+    gap: 8px;
+  }
+  nav {
+    gap: 14px;
+    margin-left: 2%;
+  }
+}
+@media (max-width: 540px) {
+  .profile .avatar {
+    display: none;
+  }
+  .profile {
+    font-size: 12px;
+  }
+  .columns article {
+    padding: 16px;
+  }
+  .team li {
+    padding: 10px;
+  }
+  .team li ul {
+    padding-left: 6px;
+  }
+}
+.org select {
+  padding-right: 20px;
+  text-overflow: ellipsis;
+}
+.team li summary {
+  cursor: pointer;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.team li summary:focus-visible {
+  outline: 2px solid var(--blue);
+}
+.team li summary svg {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 6px;
+}
+.team li details > button {
+  margin-top: 8px;
+}

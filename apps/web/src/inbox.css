@@ -1,0 +1,201 @@
+.bell {
+  position: relative;
+  color: var(--muted);
+  padding: 6px;
+  display: block;
+}
+.bell b {
+  position: absolute;
+  right: -5px;
+  top: -3px;
+  padding: 2px 4px;
+  min-width: 16px;
+  text-align: center;
+  font:
+    600 10px Inter,
+    sans-serif;
+  background: var(--blue);
+  border-radius: 12px;
+  color: white;
+}
+.noticeToast {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(365px, calc(100vw - 48px));
+  padding: 16px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px #21215622;
+  z-index: 10;
+}
+.noticeToast > svg,
+.noticeRow[data-unread="true"] svg,
+.noticeRow[data-unread="true"] small {
+  color: var(--blue);
+}
+.noticeToast button:first-of-type,
+.noticeRow button:first-child {
+  display: grid;
+  flex: 1;
+  text-align: left;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.noticeToast span,
+.noticePanel p,
+.noticeRow span,
+.automation p,
+.schedulePreview {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.inbox {
+  max-width: 840px;
+  margin: auto;
+}
+.inbox .tabs {
+  margin-bottom: 18px;
+  gap: 20px;
+}
+.noticePanel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 10px 24px 20px;
+}
+.noticePanel h2,
+.noticePanel p,
+.noticePanel label,
+.automation p {
+  margin: 14px 0;
+}
+.noticePanel label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+.noticePanel input {
+  accent-color: var(--blue);
+  width: 17px;
+  height: 17px;
+}
+.noticeRow {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+}
+.noticeRow:last-child {
+  border-bottom: 0;
+}
+.noticeRow small,
+.schedulePreview small {
+  font-size: 12px;
+  color: var(--muted);
+  display: block;
+  line-height: 1.6;
+}
+.noticeRow small::first-letter,
+.schedulePreview strong::first-letter {
+  text-transform: uppercase;
+}
+.noticeRow strong {
+  font-size: 15px;
+  font-weight: 530;
+}
+.noticeRow[data-unread="true"] strong {
+  font-weight: 700;
+}
+.noticeRow button:last-child {
+  padding: 8px;
+  color: var(--muted);
+}
+.plans footer,
+.event .heading,
+.inbox .heading {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+dialog.automation[open] {
+  width: min(540px, 94vw);
+  font-size: 14px;
+}
+.automation h2 {
+  padding-right: 28px;
+}
+.schedulePreview {
+  max-height: 28dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #f7f7fc;
+  border-radius: 10px;
+  padding: 0 12px;
+}
+.schedulePreview > div {
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.schedulePreview strong {
+  display: block;
+  color: var(--blue);
+}
+.schedulePreview > div + div {
+  border-top: 1px solid var(--line);
+}
+.automation .primary,
+.automation .outline,
+.noticePanel > .outline {
+  margin-top: 14px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .noticeToast,
+  .schedulePreview {
+    animation: arrive 200ms ease-out;
+  }
+}
+@media (max-width: 1000px) {
+  .bar .profile {
+    gap: 8px;
+  }
+  .bar nav {
+    margin-left: 12px;
+    gap: 14px;
+    overflow-x: auto;
+  }
+  .bar nav a {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 760px) {
+  .bar nav {
+    margin-left: 0;
+  }
+  .profile .avatar {
+    display: none;
+  }
+  .bar .profile {
+    gap: 4px;
+  }
+  .noticePanel {
+    padding: 8px 14px;
+  }
+  .automation .pair {
+    display: block;
+  }
+  .inbox .tabs {
+    gap: 12px;
+  }
+  .bar .org select {
+    width: 100px;
+  }
+}
