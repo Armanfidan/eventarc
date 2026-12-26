@@ -25,12 +25,18 @@ export function configuration(env: NodeJS.ProcessEnv) {
   const web = address("WEB_ORIGIN", `http://127.0.0.1:${port === 3101 ? 5174 : 5173}`);
   if (web.pathname !== "/") throw Error("WEB_ORIGIN must be an origin");
   const auth0 = hosted && !env.OIDC_ISSUER && !env.OIDC_CLIENT_ID && !!env.AUTH0_DOMAIN;
+  const custom = env.AUTH0_CUSTOM_DOMAIN?.trim();
+  if (custom && (!auth0 || custom !== `auth.${web.hostname}`))
+    throw Error("Invalid AUTH0_CUSTOM_DOMAIN");
+  let identityIssuer: string | undefined;
   if (auth0) {
     const domain = setting("AUTH0_DOMAIN", "");
     if (!/^[a-z0-9.-]+\.auth0\.com$/i.test(domain)) throw Error("Invalid AUTH0_DOMAIN");
+    // Keep the tenant's identity namespace stable when Universal Login moves.
+    if (custom) identityIssuer = new URL(`https://${domain}/`).href;
     env = {
       ...env,
-      OIDC_ISSUER: `https://${domain}/`,
+      OIDC_ISSUER: `https://${custom || domain}/`,
       OIDC_CLIENT_ID: setting("AUTH0_CLIENT_ID", ""),
     };
   }
@@ -46,6 +52,7 @@ export function configuration(env: NodeJS.ProcessEnv) {
     hosts,
     origin: web.origin,
     issuer,
+    identityIssuer,
     clientSecret: auth0 ? setting("AUTH0_CLIENT_SECRET", "") : undefined,
     client: setting("OIDC_CLIENT_ID", "eventarc-local"),
     secure: web.protocol === "https:",

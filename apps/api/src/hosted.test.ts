@@ -75,6 +75,15 @@ test("Auth0 credentials stay scoped to the integrated tenant", () => {
     AUTH0_CLIENT_SECRET: "secret",
   };
   expect(configuration(env).issuer.href).toBe("https://example.us.auth0.com/");
+  const branded = {
+    ...env,
+    WEB_ORIGIN: "https://eventarc.app",
+    AUTH0_CUSTOM_DOMAIN: "auth.eventarc.app",
+  };
+  expect(configuration(branded).issuer.href).toBe("https://auth.eventarc.app/");
+  expect(configuration(branded).identityIssuer).toBe(configuration(env).issuer.href);
+  expect(() => configuration({ ...branded, AUTH0_CUSTOM_DOMAIN: "other.example.org" })).toThrow();
+  expect(() => configuration({ ...branded, OIDC_ISSUER: "https://other.example.org" })).toThrow();
   expect(configuration(env).clientSecret).toBe("secret");
   expect(() => configuration({ ...env, AUTH0_DOMAIN: "example.org" })).toThrow();
   expect(

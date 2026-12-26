@@ -112,7 +112,7 @@ export async function auth(app: FastifyInstance, db: Database) {
     const token = secret();
     const email = user.email.toLowerCase();
     const login = {
-      issuer: user.iss,
+      issuer: runtime.identityIssuer ?? user.iss,
       subject: user.sub,
       email,
       name: typeof user.name === "string" ? user.name : email,
