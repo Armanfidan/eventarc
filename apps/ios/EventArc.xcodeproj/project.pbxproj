@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		000000000000000000004231 /* EventArc.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000004631 /* EventArc.swift */; };
 		000000000000000000004232 /* Workspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000004632 /* Workspace.swift */; };
+		000000000000000000004239 /* Blueprints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000004639 /* Blueprints.swift */; };
 		000000000000000000004233 /* Lifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 000000000000000000004633 /* Lifecycle.swift */; };
 /* End PBXBuildFile section */
 
@@ -16,6 +17,7 @@
 		000000000000000000004630 /* EventArc.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = EventArc.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		000000000000000000004631 /* EventArc.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventArc.swift; sourceTree = "<group>"; };
 		000000000000000000004632 /* Workspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Workspace.swift; sourceTree = "<group>"; };
+		000000000000000000004639 /* Blueprints.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Blueprints.swift; sourceTree = "<group>"; };
 		000000000000000000004633 /* Lifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lifecycle.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -25,6 +27,7 @@
 			children = (
 				000000000000000000004631 /* EventArc.swift */,
 				000000000000000000004632 /* Workspace.swift */,
+				000000000000000000004639 /* Blueprints.swift */,
 				000000000000000000004633 /* Lifecycle.swift */,
 				000000000000000000004630 /* EventArc.app */,
 			);
@@ -101,6 +104,7 @@
 			files = (
 				000000000000000000004231 /* EventArc.swift in Sources */,
 				000000000000000000004232 /* Workspace.swift in Sources */,
+				000000000000000000004239 /* Blueprints.swift in Sources */,
 				000000000000000000004233 /* Lifecycle.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

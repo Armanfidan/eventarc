@@ -4,6 +4,7 @@ import WebKit
 struct Entity: Decodable, Identifiable {
   let id, name: String
   let email, permission, description, photo: String?
+  let roles: [String]?
 }
 struct Account: Decodable {
   let user: Entity
@@ -55,17 +56,6 @@ struct Work: Decodable {
   }
   let tasks: [Entry]
 }
-struct Plan: Decodable, Identifiable {
-  struct Step: Decodable {
-    let title, kind: String
-    let description: String?
-  }
-  let id, name, status: String
-  let revision: Int
-  let steps: [Step]
-  let fields: [Field]
-}
-
 @MainActor @Observable final class Store {
   static let site = URL(string: "https://eventarc.vercel.app")!
   let cookies = WKWebsiteDataStore.default().httpCookieStore
@@ -83,7 +73,15 @@ struct Plan: Decodable, Identifiable {
     } == true
   }
   func data(_ path: String, post: Bool = false, body: [String: Any]? = nil) async throws -> Data {
-    var request = URLRequest(url: Self.site.appending(path: "api/v1/" + path))
+    let parts = path.split(separator: "?", maxSplits: 1)
+    var url = Self.site.appending(path: "api/v1/" + String(parts[0]))
+    if parts.count == 2 {
+      guard let resolved = URL(string: "?" + parts[1], relativeTo: url) else {
+        throw URLError(.badURL)
+      }
+      url = resolved.absoluteURL
+    }
+    var request = URLRequest(url: url)
     let active = await cookies.allCookies().filter {
       $0.name == "eventarc_session" && $0.domain == Self.site.host()
     }
@@ -214,15 +212,15 @@ struct AppFailure: LocalizedError {
   let message: String
   var errorDescription: String? { message }
 }
-struct Check: Decodable {
+struct Check: Codable {
   let title: String
   var done: Bool
 }
-struct Field: Decodable, Identifiable {
+struct Field: Codable, Identifiable {
   let key, label, type: String
   let required: Bool
   let options: [String]?
-  let preset: String?
+  var preset: String?
   var id: String { key }
   var custom: Bool {
     !["name", "day", "time", "end", "zone", "description", "venue", "cover"].contains(key)

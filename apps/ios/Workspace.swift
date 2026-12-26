@@ -86,34 +86,7 @@ struct Workspace: View {
         NavigationStack { MyWork() }
       }
       Tab("Blueprints", systemImage: "square.3.layers.3d") {
-        NavigationStack {
-          Remote("workflow/blueprints") { (plans: [Plan]) in
-            List(plans) { plan in
-              NavigationLink {
-                List(plan.steps.indices, id: \.self) { i in
-                  let step = plan.steps[i]
-                  VStack(alignment: .leading, spacing: 5) {
-                    Text(step.kind.capitalized).font(.caption).foregroundStyle(.tint)
-                    Text(step.title).font(.headline)
-                    if let text = step.description, !text.isEmpty {
-                      Text(text).foregroundStyle(.secondary)
-                    }
-                  }
-                }.navigationTitle(plan.name)
-              } label: {
-                VStack(alignment: .leading) {
-                  Text(plan.name).font(.headline)
-                  Text("Version \(plan.revision) · \(plan.status.capitalized)").foregroundStyle(
-                    .secondary)
-                }
-              }
-            }.overlay {
-              if plans.isEmpty {
-                ContentUnavailableView("No blueprints", systemImage: "square.stack")
-              }
-            }
-          }.navigationTitle("Blueprints")
-        }
+        NavigationStack { Blueprints() }
       }
       Tab("Team", systemImage: "person.2") {
         NavigationStack {
