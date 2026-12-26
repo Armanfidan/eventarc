@@ -57,7 +57,7 @@ struct Work: Decodable {
   let tasks: [Entry]
 }
 @MainActor @Observable final class Store {
-  static let site = URL(string: "https://eventarc.vercel.app")!
+  static let site = URL(string: "https://eventarc.app")!
   let cookies = WKWebsiteDataStore.default().httpCookieStore
   var account: Account?
   var org = ""
